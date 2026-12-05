@@ -1,88 +1,137 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { QUESTIONS } from './questions.js'
-import {
-  SECTORS, WIN_SCORE, ANSWER_TIME, HINT_AT,
-  tokenize, makeBank, pickQuestions, markSeen, nextFree, haptic, tg,
-} from './game.js'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SECTORS, WIN_SCORE, ANSWER_TIME, HINT_AT, tokenize, nextFree, haptic, tg } from './game.js'
+import { api } from './api.js'
 
 const STEP = 360 / SECTORS
+const BLITZ_N = 10, BLITZ_TIME = 12
+const LEVELS = [['1', 'Oson'], ['2', "O'rta"], ['3', 'Qiyin'], ['mix', 'Aralash']]
 
 export default function App() {
-  const [screen, setScreen] = useState('home') // home | wheel | question | end
-  const [qs, setQs] = useState([])
-  const [played, setPlayed] = useState(Array(SECTORS).fill(null)) // null | 'me' | 'bot'
-  const [score, setScore] = useState({ me: 0, bot: 0 })
-  const [current, setCurrent] = useState(null)
+  const [screen, setScreen] = useState('loading')
+  const [user, setUser] = useState(null)
+  const [admin, setAdmin] = useState(false)
+  const [error, setError] = useState('')
+  const [level, setLevel] = useState(() => { try { return localStorage.getItem('zk_level') || 'mix' } catch { return 'mix' } })
+  const [last, setLast] = useState(null) // oxirgi o'yin natijasi
+  const inGame = screen === 'roulette' || screen === 'blitz'
 
   useEffect(() => {
-    try {
-      tg?.ready(); tg?.expand()
-      tg?.setHeaderColor?.('#0b0b0f'); tg?.setBackgroundColor?.('#0b0b0f')
-    } catch {}
+    try { tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('#0b0b0f'); tg?.setBackgroundColor?.('#0b0b0f'); tg?.disableVerticalSwipes?.() } catch {}
+    api('me').then(r => { setUser(r.user); setAdmin(r.admin); setScreen(r.user?.name ? 'home' : 'register') })
+      .catch(e => { setError(e.message); setScreen('error') })
   }, [])
 
-  const start = () => {
-    haptic('medium')
-    setQs(pickQuestions(QUESTIONS))
-    setPlayed(Array(SECTORS).fill(null))
-    setScore({ me: 0, bot: 0 })
-    setScreen('wheel')
-  }
+  const goHome = useCallback(() => setScreen('home'), [])
 
-  const onLanded = (idx) => { setCurrent(idx); setScreen('question') }
+  // Telegram "Orqaga" tugmasi
+  useEffect(() => {
+    const bb = tg?.BackButton
+    if (!bb) return
+    const onBack = () => {
+      if (inGame) {
+        if (tg.showConfirm) tg.showConfirm("O'yindan chiqasizmi? Natija saqlanmaydi.", ok => ok && goHome())
+        else goHome()
+      } else goHome()
+    }
+    if (['home', 'register', 'loading', 'error'].includes(screen)) bb.hide(); else bb.show()
+    bb.onClick(onBack)
+    return () => bb.offClick(onBack)
+  }, [screen, inGame, goHome])
 
-  const onResult = (ok) => {
-    markSeen(qs[current].id)
-    const nextPlayed = [...played]; nextPlayed[current] = ok ? 'me' : 'bot'
-    const next = { me: score.me + (ok ? 1 : 0), bot: score.bot + (ok ? 0 : 1) }
-    setPlayed(nextPlayed); setScore(next)
-    if (next.me >= WIN_SCORE || next.bot >= WIN_SCORE) setScreen('end')
-    else setScreen('wheel')
+  const finished = async (res) => {
+    setLast(res)
+    setScreen('end')
+    try { const r = await api('finish', { mode: res.mode, level: res.level, me: res.me, bot: res.bot }); setUser(r.user) } catch {}
   }
 
   return (
     <div className="app">
-      {screen === 'home' && <Home onStart={start} />}
-      {screen !== 'home' && <Scoreboard score={score} />}
-      {screen === 'wheel' && <Wheel played={played} onLanded={onLanded} />}
-      {screen === 'question' && (
-        <Question key={current} n={current + 1} item={qs[current]} onDone={onResult} />
+      {screen === 'loading' && <div className="center"><div className="spinner" /></div>}
+      {screen === 'error' && <div className="center"><p>⚠️ {error}</p><button className="btn ghost" onClick={() => location.reload()}>Qayta urinish</button></div>}
+      {screen === 'register' && <Register user={user} onDone={u => { setUser(u); setScreen('home') }} />}
+      {screen === 'home' && (
+        <Home user={user} admin={admin} level={level}
+          setLevel={l => { setLevel(l); try { localStorage.setItem('zk_level', l) } catch {} }}
+          go={setScreen} />
       )}
-      {screen === 'end' && <End score={score} onRestart={start} />}
+      {inGame && <TopBar onExit={() => tg?.showConfirm ? tg.showConfirm("O'yindan chiqasizmi?", ok => ok && goHome()) : goHome()} />}
+      {screen === 'roulette' && <Roulette level={level} onEnd={finished} />}
+      {screen === 'blitz' && <Blitz onEnd={finished} />}
+      {screen === 'end' && <End res={last} onHome={goHome} onAgain={() => setScreen(last?.mode || 'roulette')} />}
+      {screen === 'leaders' && <Leaders onHome={goHome} />}
+      {screen === 'admin' && admin && <Admin onHome={goHome} />}
     </div>
   )
 }
 
-function Home({ onStart }) {
-  const name = tg?.initDataUnsafe?.user?.first_name
+function TopBar({ onExit }) {
+  return <div className="topbar"><button className="link" onClick={onExit}>← Chiqish</button></div>
+}
+
+/* ---------------- Ro'yxatdan o'tish ---------------- */
+function Register({ user, onDone }) {
+  const [name, setName] = useState(user?.tg_first || '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const save = async (e) => {
+    e?.preventDefault()
+    setBusy(true); setErr('')
+    try { const r = await api('register', { name }); haptic('success'); onDone(r.user) } catch (x) { setErr(x.message) } finally { setBusy(false) }
+  }
+  return (
+    <form className="register" onSubmit={save}>
+      <div className="logo">ZAKOVAT</div>
+      <p className="tag">Ro'yxatdan o'tish</p>
+      <label>Ismingiz nima?</label>
+      <input className="field" value={name} onChange={e => setName(e.target.value)} maxLength={40} placeholder="Ismingiz" autoFocus />
+      {err && <p className="err">{err}</p>}
+      <button className="btn primary big" disabled={busy || name.trim().length < 2}>Davom etish</button>
+    </form>
+  )
+}
+
+/* ---------------- Bosh sahifa ---------------- */
+function Home({ user, admin, level, setLevel, go }) {
   return (
     <div className="home">
       <div className="logo">ZAKOVAT</div>
       <p className="tag">Intellektual o'yin</p>
-      {name && <p className="hello">Salom, {name}!</p>}
-      <MiniWheel />
-      <div className="rules">
-        <div>🎡 Ruletkada <b>{SECTORS}</b> ta savol</div>
-        <div>⏱ Har biriga <b>{ANSWER_TIME}</b> soniya</div>
-        <div>✅ Topsangiz — sizga 1 ball, topolmasangiz — Botga</div>
-        <div>🏆 <b>{WIN_SCORE}</b> ball to'plagan g'olib</div>
+      <p className="hello">Salom, {user?.name}!</p>
+      <div className="stats">
+        <div><b>{user?.games || 0}</b><span>o'yin</span></div>
+        <div><b>{user?.wins || 0}</b><span>g'alaba</span></div>
+        <div><b>{user?.correct || 0}</b><span>to'g'ri javob</span></div>
       </div>
-      <button className="btn primary big" onClick={onStart}>O'yinni boshlash</button>
-      <div className="modes">
-        <span className="chip on">Ruletka</span>
-        <span className="chip">Blits · tez kunda</span>
-        <span className="chip">Brein-ring · tez kunda</span>
+
+      <div className="mode-card">
+        <div className="mode-head"><span className="mode-ico">🎡</span><div><b>Ruletka</b><small>15 sektor · {WIN_SCORE} ballgacha · Siz vs Bot</small></div></div>
+        <div className="seg">
+          {LEVELS.map(([k, t]) => <button key={k} className={level === k ? 'on' : ''} onClick={() => { haptic('light'); setLevel(k) }}>{t}</button>)}
+        </div>
+        <button className="btn primary big" onClick={() => { haptic('medium'); go('roulette') }}>Boshlash</button>
+      </div>
+
+      <button className="mode-card row-card" onClick={() => { haptic('medium'); go('blitz') }}>
+        <span className="mode-ico">⚡</span><div><b>Blits</b><small>{BLITZ_N} ta tezkor savol · {BLITZ_TIME} soniyadan</small></div><span className="arrow">›</span>
+      </button>
+      <div className="mode-card row-card disabled">
+        <span className="mode-ico">🔔</span><div><b>Brein-ring</b><small>Guruh bilan · tez kunda</small></div>
+      </div>
+      <div className="row">
+        <button className="btn ghost" onClick={() => go('leaders')}>🏆 Reyting</button>
+        {admin && <button className="btn ghost" onClick={() => go('admin')}>⚙️ Admin</button>}
       </div>
     </div>
   )
 }
 
-function Scoreboard({ score }) {
+/* ---------------- Ruletka ---------------- */
+function Scoreboard({ me, bot, label = 'Bot' }) {
   return (
     <div className="score">
-      <div className="side me"><span>Siz</span><b>{score.me}</b></div>
+      <div className="side me"><span>Siz</span><b>{me}</b></div>
       <div className="vs">:</div>
-      <div className="side bot"><b>{score.bot}</b><span>Bot</span></div>
+      <div className="side bot"><b>{bot}</b><span>{label}</span></div>
     </div>
   )
 }
@@ -109,14 +158,12 @@ function WheelSvg({ played = [], rotation = 0, spinning = false, highlight = -1 
         return (
           <g key={s.i} className={highlight === s.i ? 'hl' : ''}>
             <path d={s.d} fill={fill} stroke="#e9e1cf" strokeWidth="1.5" opacity={st ? 0.75 : 1} />
-            <text x={s.tx} y={s.ty} textAnchor="middle" dominantBaseline="central"
-              className="sector-num">{st === 'me' ? '✓' : st === 'bot' ? '✕' : s.i + 1}</text>
+            <text x={s.tx} y={s.ty} textAnchor="middle" dominantBaseline="central" className="sector-num">{st === 'me' ? '✓' : st === 'bot' ? '✕' : s.i + 1}</text>
           </g>
         )
       })}
       <circle cx={C} cy={C} r="58" fill="#1a1712" stroke="#8b7a55" strokeWidth="2" />
-      <g style={{ transform: `rotate(${rotation}deg)`, transformOrigin: `${C}px ${C}px`,
-        transition: spinning ? 'transform 4.2s cubic-bezier(.12,.72,.15,1)' : 'none' }}>
+      <g style={{ transform: `rotate(${rotation}deg)`, transformOrigin: `${C}px ${C}px`, transition: spinning ? 'transform 4.2s cubic-bezier(.12,.72,.15,1)' : 'none' }}>
         <path d={`M${C - 7},${C} L${C},${C - 128} L${C + 7},${C} Z`} fill="#e0261b" />
         <path d={`M${C - 5},${C} L${C},${C + 28} L${C + 5},${C} Z`} fill="#7a1410" />
       </g>
@@ -125,188 +172,308 @@ function WheelSvg({ played = [], rotation = 0, spinning = false, highlight = -1 
   )
 }
 
-function MiniWheel() {
-  return <div className="mini"><WheelSvg rotation={40} /></div>
+function Roulette({ level, onEnd }) {
+  const [played, setPlayed] = useState(Array(SECTORS).fill(null))
+  const [score, setScore] = useState({ me: 0, bot: 0 })
+  const [sector, setSector] = useState(-1)
+  const [q, setQ] = useState(null)
+  const [loadErr, setLoadErr] = useState('')
+
+  const onLanded = async (idx) => {
+    setSector(idx); setLoadErr('')
+    try {
+      const r = await api('next', { mode: 'roulette', level })
+      if (!r.q) throw new Error('Savollar topilmadi')
+      setQ(r.q)
+    } catch (e) { setLoadErr(e.message); setSector(-1) }
+  }
+  const onResult = (ok) => {
+    const p = [...played]; p[sector] = ok ? 'me' : 'bot'
+    const s = { me: score.me + (ok ? 1 : 0), bot: score.bot + (ok ? 0 : 1) }
+    setPlayed(p); setScore(s); setQ(null); setSector(-1)
+    if (s.me >= WIN_SCORE || s.bot >= WIN_SCORE) onEnd({ mode: 'roulette', level, me: s.me, bot: s.bot, win: s.me > s.bot })
+  }
+
+  return (
+    <>
+      <Scoreboard {...score} />
+      {q ? <TextQuestion key={q.id} n={sector + 1} q={q} onDone={onResult} />
+        : <Wheel played={played} onLanded={onLanded} err={loadErr} />}
+    </>
+  )
 }
 
-function Wheel({ played, onLanded }) {
+function Wheel({ played, onLanded, err }) {
   const [rotation, setRotation] = useState(0)
   const [spinning, setSpinning] = useState(false)
   const [landed, setLanded] = useState(-1)
   const timer = useRef()
-
   useEffect(() => () => clearTimeout(timer.current), [])
-
   const spin = () => {
     if (spinning) return
     haptic('heavy')
-    const raw = Math.floor(Math.random() * SECTORS)
-    const target = nextFree(raw, played)
+    const target = nextFree(Math.floor(Math.random() * SECTORS), played)
     const curMod = ((rotation % 360) + 360) % 360
     let delta = target * STEP - curMod
     if (delta < 0) delta += 360
-    const turns = 4 + Math.floor(Math.random() * 3)
-    setLanded(-1)
-    setSpinning(true)
-    setRotation(rotation + turns * 360 + delta)
+    setLanded(-1); setSpinning(true)
+    setRotation(rotation + (4 + Math.floor(Math.random() * 3)) * 360 + delta)
     timer.current = setTimeout(() => {
       setSpinning(false); setLanded(target); haptic('success')
-      timer.current = setTimeout(() => onLanded(target), 1100)
+      timer.current = setTimeout(() => onLanded(target), 900)
     }, 4300)
   }
-
   const left = played.filter(p => !p).length
   return (
     <div className="wheel-screen">
-      <div className={`wheel-wrap ${spinning ? 'spin' : ''}`}>
-        <WheelSvg played={played} rotation={rotation} spinning={spinning} highlight={landed} />
-      </div>
-      <p className="hint">{landed >= 0 ? `${landed + 1}-savol!` : `Qolgan savollar: ${left}`}</p>
-      <button className="btn primary big" disabled={spinning || landed >= 0} onClick={spin}>
-        {spinning ? 'Aylanmoqda…' : 'Ruletkani aylantirish'}
-      </button>
+      <div className="wheel-wrap"><WheelSvg played={played} rotation={rotation} spinning={spinning} highlight={landed} /></div>
+      <p className="hint">{err ? `⚠️ ${err}` : landed >= 0 ? `${landed + 1}-savol yuklanmoqda…` : `Qolgan savollar: ${left}`}</p>
+      <button className="btn primary big" disabled={spinning || (landed >= 0 && !err)} onClick={spin}>{spinning ? 'Aylanmoqda…' : 'Ruletkani aylantirish'}</button>
     </div>
   )
 }
 
-function Question({ n, item, onDone }) {
-  const tokens = useMemo(() => tokenize(item.a), [item])
-  const [bank, setBank] = useState(() => makeBank(tokens))
-  const [slots, setSlots] = useState(() => tokens.map(() => null)) // {bankId, ch, locked}
-  const [left, setLeft] = useState(ANSWER_TIME)
-  const [result, setResult] = useState(null) // null | true | false
-  const [shake, setShake] = useState(false)
+function Picture({ img }) {
+  if (!img) return null
+  if (img.startsWith('<svg')) return <div className="pic" dangerouslySetInnerHTML={{ __html: img }} />
+  return <div className="emoji-pic">{img}</div>
+}
 
-  // taymer
+function TextQuestion({ n, q, onDone }) {
+  const [val, setVal] = useState('')
+  const [left, setLeft] = useState(ANSWER_TIME)
+  const [hint, setHint] = useState('')
+  const [res, setRes] = useState(null) // {correct, a, comment}
+  const [busy, setBusy] = useState(false)
+  const inputRef = useRef()
+
+  const submit = useCallback(async () => {
+    if (busy || res) return
+    setBusy(true)
+    try {
+      const r = await api('answer', { qid: q.id, answer: val })
+      setRes(r); haptic(r.correct ? 'success' : 'error')
+      inputRef.current?.blur()
+    } catch (e) { setRes({ correct: false, a: '—', comment: e.message }) }
+    setBusy(false)
+  }, [busy, res, q.id, val])
+
   useEffect(() => {
-    if (result !== null) return
-    if (left <= 0) { finish(); return }
+    if (res) return
+    if (left <= 0) { submit(); return }
     const t = setTimeout(() => setLeft(l => l - 1), 1000)
     if (left <= 10) haptic('light')
     return () => clearTimeout(t)
-  }, [left, result])
+  }, [left, res])
 
-  // yordam: bitta harfni ochish
   useEffect(() => {
-    if (left !== HINT_AT || result !== null || tokens.length < 3) return
-    const candidates = tokens.map((_, i) => i).filter(i => !slots[i]?.locked)
-    const pos = candidates[Math.floor(Math.random() * candidates.length)]
-    const ch = tokens[pos]
-    const b = bank.map(x => ({ ...x }))
-    const s = [...slots]
-    // o'sha katakda boshqa harf bo'lsa — bankka qaytaramiz
-    if (s[pos]) { const o = b.find(x => x.id === s[pos].bankId); if (o) o.used = false; s[pos] = null }
-    let src = b.find(x => !x.used && x.ch === ch)
-    if (!src) {
-      // kerakli harf boshqa katakda turibdi — o'sha katakni bo'shatamiz
-      const k = s.findIndex((x, i) => i !== pos && x && !x.locked && x.ch === ch)
-      if (k >= 0) { src = b.find(x => x.id === s[k].bankId); s[k] = null }
-    }
-    if (src) src.used = true
-    s[pos] = { bankId: src?.id ?? -1, ch, locked: true }
-    setBank(b); setSlots(s)
-    haptic('medium')
+    if (left === HINT_AT && !res && !hint) api('hint', { qid: q.id }).then(r => { setHint(r.first); haptic('medium') }).catch(() => {})
   }, [left])
 
-  const pick = (b) => {
-    if (result !== null || b.used) return
-    const pos = slots.findIndex(s => !s)
-    if (pos < 0) return
-    haptic('light')
-    setBank(prev => prev.map(x => x.id === b.id ? { ...x, used: true } : x))
-    setSlots(prev => { const c = [...prev]; c[pos] = { bankId: b.id, ch: b.ch, locked: false }; return c })
-  }
-
-  const unpick = (i) => {
-    const s = slots[i]
-    if (result !== null || !s || s.locked) return
-    haptic('light')
-    setBank(prev => prev.map(x => x.id === s.bankId ? { ...x, used: false } : x))
-    setSlots(prev => { const c = [...prev]; c[i] = null; return c })
-  }
-
-  const clearAll = () => {
-    if (result !== null) return
-    const ids = slots.filter(s => s && !s.locked).map(s => s.bankId)
-    setBank(prev => prev.map(x => ids.includes(x.id) ? { ...x, used: false } : x))
-    setSlots(prev => prev.map(s => (s && s.locked ? s : null)))
-  }
-
-  function finish() {
-    const ok = slots.every((s, i) => s && s.ch === tokens[i])
-    setResult(ok)
-    haptic(ok ? 'success' : 'error')
-    if (!ok) { setShake(true); setTimeout(() => setShake(false), 500) }
-  }
-
-  const full = slots.every(Boolean)
-  const pct = (left / ANSWER_TIME) * 100
+  // Kataklarga yozilgan harflarni joylash
+  const typed = useMemo(() => tokenize(val.replace(/[\s-]+/g, '')), [val])
+  let k = 0
+  const words = q.pattern.map(len => Array.from({ length: len }, () => typed[k++] || ''))
+  const total = q.pattern.reduce((a, b) => a + b, 0)
 
   return (
     <div className="question">
       <div className="q-head">
-        <span className="q-num">{n}-sektor · {item.t}</span>
+        <span className="q-num">{n ? `${n}-sektor · ` : ''}{q.cat} · {'★'.repeat(q.level)}</span>
         <span className={`timer ${left <= 10 ? 'danger' : ''}`}>{left}</span>
       </div>
-      <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-      <p className="q-text">{item.q}</p>
+      <div className="bar"><div style={{ width: `${(left / ANSWER_TIME) * 100}%` }} /></div>
+      <Picture img={q.img} />
+      <p className="q-text">{q.q}</p>
 
-      <div className={`slots ${shake ? 'shake' : ''} ${result === true ? 'ok' : ''} ${result === false ? 'bad' : ''}`}>
-        {tokens.map((t, i) => {
-          const s = slots[i]
-          const show = result === false ? t : s?.ch
-          return (
-            <button key={i} className={`slot ${s?.locked ? 'locked' : ''} ${s ? 'filled' : ''}`}
-              onClick={() => unpick(i)}>{show || ''}</button>
-          )
-        })}
+      <div className={`slots ${res ? (res.correct ? 'ok' : 'bad') : ''}`} onClick={() => inputRef.current?.focus()}>
+        {words.map((w, wi) => (
+          <div className="word" key={wi}>
+            {w.map((ch, i) => {
+              const isHint = wi === 0 && i === 0 && !ch && hint
+              return <span key={i} className={`slot ${ch ? 'filled' : ''} ${isHint ? 'locked' : ''}`}>{ch || (isHint ? hint : '')}</span>
+            })}
+          </div>
+        ))}
       </div>
-      <p className="meta">{tokens.length} ta harf{left > HINT_AT && result === null ? ` · ${HINT_AT} soniya qolganda bitta harf ochiladi` : ''}</p>
+      <p className="meta">{total} ta belgi{hint ? ` · birinchi harf: ${hint}` : left > HINT_AT ? ` · ${HINT_AT} soniya qolganda birinchi harf ochiladi` : ''}</p>
 
-      {result === null ? (
-        <>
-          <div className="bank">
-            {bank.map(b => (
-              <button key={b.id} className={`key ${b.used ? 'used' : ''}`} onClick={() => pick(b)}>{b.ch}</button>
-            ))}
-          </div>
-          <div className="row">
-            <button className="btn ghost" onClick={clearAll}>Tozalash</button>
-            <button className="btn primary" disabled={!full} onClick={finish}>Javob berish</button>
-          </div>
-        </>
+      {!res ? (
+        <form className="answer-row" onSubmit={e => { e.preventDefault(); submit() }}>
+          <input ref={inputRef} className="field" value={val} onChange={e => setVal(e.target.value)} placeholder="Javobingizni yozing…"
+            autoFocus autoComplete="off" autoCorrect="off" spellCheck="false" enterKeyHint="send" />
+          <button className="btn primary" disabled={busy || !val.trim()}>{busy ? '…' : 'Javob'}</button>
+        </form>
       ) : (
         <div className="verdict">
-          <h3>{result ? "To'g'ri! +1 sizga" : left <= 0 ? 'Vaqt tugadi. +1 Botga' : "Noto'g'ri. +1 Botga"}</h3>
-          <p>Javob: <b>{item.a}</b></p>
-          {item.c && <p className="comment">{item.c}</p>}
-          <button className="btn primary big" onClick={() => onDone(result)}>Davom etish</button>
+          <h3>{res.correct ? "✅ To'g'ri! +1 sizga" : left <= 0 && !val ? '⏱ Vaqt tugadi. +1 Botga' : "❌ Noto'g'ri. +1 Botga"}</h3>
+          <p>Javob: <b>{res.a}</b></p>
+          {res.comment && <p className="comment">{res.comment}</p>}
+          <button className="btn primary big" onClick={() => onDone(res.correct)}>Davom etish</button>
         </div>
       )}
     </div>
   )
 }
 
-function End({ score, onRestart }) {
-  const win = score.me > score.bot
+/* ---------------- Blits ---------------- */
+function Blitz({ onEnd }) {
+  const [i, setI] = useState(0)
+  const [q, setQ] = useState(null)
+  const [score, setScore] = useState(0)
+  const [left, setLeft] = useState(BLITZ_TIME)
+  const [picked, setPicked] = useState(null)
+  const [res, setRes] = useState(null)
+  const [err, setErr] = useState('')
+
+  const load = useCallback(async () => {
+    setQ(null); setPicked(null); setRes(null); setLeft(BLITZ_TIME); setErr('')
+    try { const r = await api('next', { mode: 'blitz' }); if (!r.q) throw new Error('Savol topilmadi'); setQ(r.q) } catch (e) { setErr(e.message) }
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const answer = async (opt) => {
+    if (picked !== null || !q) return
+    setPicked(opt ?? '')
+    let r
+    try { r = await api('answer', { qid: q.id, answer: opt ?? '' }) } catch { r = { correct: false, a: '' } }
+    setRes(r); haptic(r.correct ? 'success' : 'error')
+    const s = score + (r.correct ? 1 : 0)
+    setScore(s)
+    setTimeout(() => {
+      if (i + 1 >= BLITZ_N) onEnd({ mode: 'blitz', level: '1', me: s, bot: BLITZ_N - s, win: s >= Math.ceil(BLITZ_N * 0.7), blitz: true })
+      else { setI(i + 1); load() }
+    }, r.comment && !r.correct ? 1800 : 1100)
+  }
+
+  useEffect(() => {
+    if (!q || picked !== null) return
+    if (left <= 0) { answer(null); return }
+    const t = setTimeout(() => setLeft(l => l - 1), 1000)
+    return () => clearTimeout(t)
+  }, [left, q, picked])
+
+  return (
+    <div className="question blitz">
+      <div className="q-head">
+        <span className="q-num">⚡ Blits · {i + 1}/{BLITZ_N}</span>
+        <span className="pill">✅ {score}</span>
+        <span className={`timer ${left <= 3 ? 'danger' : ''}`}>{left}</span>
+      </div>
+      <div className="bar"><div style={{ width: `${(left / BLITZ_TIME) * 100}%` }} /></div>
+      {err && <div className="center"><p>⚠️ {err}</p><button className="btn ghost" onClick={load}>Qayta</button></div>}
+      {!q && !err && <div className="center"><div className="spinner" /></div>}
+      {q && (
+        <>
+          <Picture img={q.img} />
+          <p className="q-text">{q.q}</p>
+          <div className={`options ${q.type === 'yesno' ? 'two' : ''}`}>
+            {q.options.map(o => {
+              let cls = 'opt'
+              if (res) { if (o === res.a) cls += ' right'; else if (o === picked) cls += ' wrong' }
+              return <button key={o} className={cls} onClick={() => answer(o)} disabled={picked !== null}>{o}</button>
+            })}
+          </div>
+          {res && !res.correct && res.comment && <p className="comment center-text">{res.comment}</p>}
+        </>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- Yakun ---------------- */
+function End({ res, onHome, onAgain }) {
+  const win = res?.win
   useEffect(() => { haptic(win ? 'success' : 'warning') }, [])
   const share = () => {
-    const text = `Zakovat: Bot bilan ${score.me}:${score.bot} hisobida ${win ? "yutdim 🏆" : "yutqazdim"}. Sen ham sinab ko'r!`
-    try {
-      if (tg?.openTelegramLink) {
-        tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(text)}`)
-        return
-      }
-    } catch {}
-    navigator.share?.({ text, url: location.href })
+    const text = res.blitz ? `Zakovat Blits: ${BLITZ_N} tadan ${res.me} ta to'g'ri! ⚡ Sen ham sinab ko'r!` : `Zakovat: Bot bilan ${res.me}:${res.bot} hisobida ${win ? 'yutdim 🏆' : 'yutqazdim'}. Sen ham sinab ko'r!`
+    const url = 'https://t.me/zakovat_ruletka_bot'
+    try { tg?.openTelegramLink?.(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`) } catch {}
   }
+  if (!res) return null
   return (
     <div className="end">
-      <div className="trophy">{win ? '🏆' : '🤖'}</div>
-      <h2>{win ? "Tabriklaymiz, siz yutdingiz!" : "Bu safar Bot yutdi"}</h2>
-      <p className="final">{score.me} : {score.bot}</p>
-      <button className="btn primary big" onClick={onRestart}>Yana o'ynash</button>
-      <button className="btn ghost" onClick={share}>Natijani ulashish</button>
+      <div className="trophy">{win ? '🏆' : res.blitz ? '⚡' : '🤖'}</div>
+      <h2>{res.blitz ? (win ? 'Zo\'r natija!' : 'Yaxshi urinish!') : win ? 'Tabriklaymiz, siz yutdingiz!' : 'Bu safar Bot yutdi'}</h2>
+      <p className="final">{res.blitz ? `${res.me} / ${BLITZ_N}` : `${res.me} : ${res.bot}`}</p>
+      <button className="btn primary big" onClick={onAgain}>Yana o'ynash</button>
+      <button className="btn ghost big" onClick={onHome}>🏠 Bosh sahifa</button>
+      <button className="link" onClick={share}>Natijani ulashish</button>
+    </div>
+  )
+}
+
+/* ---------------- Reyting ---------------- */
+function Leaders({ onHome }) {
+  const [top, setTop] = useState(null)
+  useEffect(() => { api('leaders').then(r => setTop(r.top)).catch(() => setTop([])) }, [])
+  return (
+    <div className="page">
+      <div className="page-head"><button className="link" onClick={onHome}>← Orqaga</button><h2>🏆 Reyting</h2></div>
+      {!top ? <div className="center"><div className="spinner" /></div> : top.length === 0 ? <p className="muted">Hali hech kim o'ynamagan.</p> : (
+        <ol className="list">
+          {top.map((u, i) => <li key={i}><span className="rank">{i + 1}</span><span className="nm">{u.name}</span><span className="muted">{u.wins} g'alaba · {u.correct} ✓</span></li>)}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- Admin ---------------- */
+function Admin({ onHome }) {
+  const [s, setS] = useState(null)
+  const [err, setErr] = useState('')
+  const [form, setForm] = useState({ type: 'text', q: '', a: '', alts: '', wrong: '', level: '2', cat: '' })
+  const [msg, setMsg] = useState('')
+  const load = () => api('admin').then(r => setS(r.stats)).catch(e => setErr(e.message))
+  useEffect(() => { load() }, [])
+  const add = async (e) => {
+    e.preventDefault(); setMsg('')
+    try {
+      const r = await api('add_question', { item: { ...form, alts: form.alts.split(',').map(x => x.trim()).filter(Boolean), wrong: form.wrong.split(',').map(x => x.trim()).filter(Boolean) } })
+      setMsg(r.added ? '✅ Qo\'shildi' : 'Bu savol allaqachon bor'); setForm({ ...form, q: '', a: '', alts: '', wrong: '' }); load()
+    } catch (x) { setMsg('⚠️ ' + x.message) }
+  }
+  const f = k => ({ value: form[k], onChange: e => setForm({ ...form, [k]: e.target.value }) })
+  return (
+    <div className="page">
+      <div className="page-head"><button className="link" onClick={onHome}>← Orqaga</button><h2>⚙️ Admin</h2></div>
+      {err && <p className="err">{err}</p>}
+      {s && (
+        <>
+          <div className="stats">
+            <div><b>{s.users}</b><span>foydalanuvchi</span></div>
+            <div><b>{s.users_today}</b><span>24 soatda</span></div>
+            <div><b>{s.games}</b><span>o'yin</span></div>
+          </div>
+          <div className="stats">
+            <div><b>{s.questions_total}</b><span>savol</span></div>
+            <div><b>{s.answers}</b><span>javob</span></div>
+          </div>
+          <h3>Oxirgi foydalanuvchilar</h3>
+          <ol className="list small">
+            {s.recent.map(u => (
+              <li key={u.tg_id}><span className="nm">{u.name || '—'} {u.tg_username && <span className="muted">@{u.tg_username}</span>}</span><span className="muted">{u.games} o'yin · {u.correct}/{u.answered}</span></li>
+            ))}
+          </ol>
+        </>
+      )}
+      <h3>Savol qo'shish</h3>
+      <form className="admin-form" onSubmit={add}>
+        <div className="seg">
+          {[['text', 'Ochiq'], ['choice', 'Variantli'], ['yesno', 'Ha/Yo\'q']].map(([k, t]) => <button type="button" key={k} className={form.type === k ? 'on' : ''} onClick={() => setForm({ ...form, type: k, a: k === 'yesno' ? 'Ha' : '' })}>{t}</button>)}
+        </div>
+        <textarea className="field" rows="3" placeholder="Savol matni" {...f('q')} />
+        {form.type === 'yesno'
+          ? <div className="seg">{['Ha', 'Yo\'q'].map(v => <button type="button" key={v} className={form.a === v ? 'on' : ''} onClick={() => setForm({ ...form, a: v })}>{v}</button>)}</div>
+          : <input className="field" placeholder="To'g'ri javob" {...f('a')} />}
+        {form.type === 'text' && <input className="field" placeholder="Muqobil javoblar (vergul bilan)" {...f('alts')} />}
+        {form.type === 'choice' && <input className="field" placeholder="3 ta noto'g'ri variant (vergul bilan)" {...f('wrong')} />}
+        <div className="seg">{LEVELS.slice(0, 3).map(([k, t]) => <button type="button" key={k} className={form.level === k ? 'on' : ''} onClick={() => setForm({ ...form, level: k })}>{t}</button>)}</div>
+        <input className="field" placeholder="Mavzu (masalan: Tarix)" {...f('cat')} />
+        <button className="btn primary big">Qo'shish</button>
+        {msg && <p className="muted">{msg}</p>}
+      </form>
     </div>
   )
 }
