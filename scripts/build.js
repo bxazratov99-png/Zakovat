@@ -3,6 +3,9 @@ import fs from 'node:fs'
 import { CAPITALS, ELEMENTS, BOOKS, INVENTORS, REGIONS, CURRENCIES, CHOICES, YESNO, PROVERBS, ANAGRAMS } from './data.js'
 import { LOGIC, EMOJI } from './handwritten.js'
 import { ZAKOVAT, ZAKOVAT2 } from './zakovat.js'
+import { ZAKOVAT3 } from './zakovat3.js'
+import { ZAKOVAT4 } from './zakovat4.js'
+import { EXPLAIN } from './explain.js'
 import { pictureQuestions } from './pictures.js'
 import { QUESTIONS as OLD } from './old_questions.js'
 
@@ -13,6 +16,7 @@ const pickWrong = (pool, right, n) => shuffle([...new Set(pool)].filter(x => x !
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1)
 
 const Q = []
+const explainFor = q => { for (const k in EXPLAIN) if (q.startsWith(k)) return EXPLAIN[k]; return '' }
 const text = (q, a, level, cat, alts = [], comment = '', img = null) => Q.push({ type: 'text', q, a, alts, level, cat, comment, img })
 const choice = (q, a, wrong, level, cat, comment = '', img = null) => Q.push({ type: 'choice', q, a, options: [a, ...wrong], level, cat, comment, img })
 const yesno = (q, yes, level, cat, comment = '') => Q.push({ type: 'yesno', q, a: yes ? 'Ha' : 'Yo\'q', options: ['Ha', 'Yo\'q'], level, cat, comment })
@@ -87,10 +91,10 @@ ANAGRAMS.forEach(([word, cat]) => {
 })
 
 // 12) Mantiqiy va topishmoqlar
-for (const [q, a, lvl, cat, alts, c] of LOGIC) text(q, a, lvl, cat, alts, c)
+for (const [q, a, lvl, cat, alts, c] of LOGIC) text(q, a, lvl, cat, alts, c || explainFor(q))
 
 // 12b) Zakovat uslubidagi savollar
-for (const [q, a, lvl, cat, alts, c] of [...ZAKOVAT, ...ZAKOVAT2]) text(q, a, lvl, cat, alts, c)
+for (const [q, a, lvl, cat, alts, c] of [...ZAKOVAT, ...ZAKOVAT2, ...ZAKOVAT3, ...ZAKOVAT4]) text(q, a, lvl, cat, alts, c || explainFor(q))
 
 // 13) Emoji-topishmoqlar (rasmli)
 for (const [emoji, q, a, lvl, cat, alts] of EMOJI) text(q, a, lvl, cat, alts, '', emoji)

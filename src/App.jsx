@@ -13,11 +13,18 @@ export default function App() {
   const [error, setError] = useState('')
   const [level, setLevel] = useState(() => { try { return localStorage.getItem('zk_level') || 'mix' } catch { return 'mix' } })
   const [last, setLast] = useState(null) // oxirgi o'yin natijasi
-  const inGame = screen === 'roulette' || screen === 'blitz'
+  const [room, setRoom] = useState(() => {
+    try {
+      const u = new URLSearchParams(location.search).get('room')
+      const sp = tg?.initDataUnsafe?.start_param || ''
+      return (u || (sp.startsWith('room_') ? sp.slice(5) : '') || '').toUpperCase() || null
+    } catch { return null }
+  })
+  const inGame = screen === 'roulette' || screen === 'blitz' || screen === 'team'
 
   useEffect(() => {
     try { tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('#0b0b0f'); tg?.setBackgroundColor?.('#0b0b0f'); tg?.disableVerticalSwipes?.() } catch {}
-    api('me').then(r => { setUser(r.user); setAdmin(r.admin); setScreen(r.user?.name ? 'home' : 'register') })
+    api('me').then(r => { setUser(r.user); setAdmin(r.admin); setScreen(r.user?.name ? (room ? 'team' : 'home') : 'register') })
       .catch(e => { setError(e.message); setScreen('error') })
   }, [])
 
@@ -48,16 +55,18 @@ export default function App() {
     <div className="app">
       {screen === 'loading' && <div className="center"><div className="spinner" /></div>}
       {screen === 'error' && <div className="center"><p>⚠️ {error}</p><button className="btn ghost" onClick={() => location.reload()}>Qayta urinish</button></div>}
-      {screen === 'register' && <Register user={user} onDone={u => { setUser(u); setScreen('home') }} />}
+      {screen === 'register' && <Register user={user} onDone={u => { setUser(u); setScreen(room ? 'team' : 'home') }} />}
       {screen === 'home' && (
         <Home user={user} admin={admin} level={level}
           setLevel={l => { setLevel(l); try { localStorage.setItem('zk_level', l) } catch {} }}
-          go={setScreen} />
+          go={setScreen} openRoom={c => { setRoom(c); setScreen('team') }} />
       )}
-      {inGame && <TopBar onExit={() => tg?.showConfirm ? tg.showConfirm("O'yindan chiqasizmi?", ok => ok && goHome()) : goHome()} />}
+      {inGame && <TopBar onExit={() => { const out = () => { setRoom(null); goHome() }; tg?.showConfirm ? tg.showConfirm("O'yindan chiqasizmi?", ok => ok && out()) : out() }} />}
       {screen === 'roulette' && <Roulette level={level} onEnd={finished} />}
       {screen === 'blitz' && <Blitz onEnd={finished} />}
       {screen === 'end' && <End res={last} onHome={goHome} onAgain={() => setScreen(last?.mode || 'roulette')} />}
+      {screen === 'team' && room && <Team code={room} me={user} onHome={() => { setRoom(null); goHome() }} />}
+      {screen === 'submit' && <Submit onHome={goHome} />}
       {screen === 'leaders' && <Leaders onHome={goHome} />}
       {screen === 'admin' && admin && <Admin onHome={goHome} />}
     </div>
@@ -91,7 +100,12 @@ function Register({ user, onDone }) {
 }
 
 /* ---------------- Bosh sahifa ---------------- */
-function Home({ user, admin, level, setLevel, go }) {
+function Home({ user, admin, level, setLevel, go, openRoom }) {
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const create = async () => { setBusy(true); setErr(''); try { const r = await api('room_create', { level }); haptic('success'); openRoom(r.code) } catch (e) { setErr(e.message) } setBusy(false) }
+  const join = async (e) => { e.preventDefault(); setBusy(true); setErr(''); try { const r = await api('room_join', { code }); openRoom(r.code) } catch (x) { setErr(x.message) } setBusy(false) }
   return (
     <div className="home">
       <div className="logo">ZAKOVAT</div>
@@ -114,13 +128,20 @@ function Home({ user, admin, level, setLevel, go }) {
       <button className="mode-card row-card" onClick={() => { haptic('medium'); go('blitz') }}>
         <span className="mode-ico">⚡</span><div><b>Blits</b><small>{BLITZ_N} ta tezkor savol · {BLITZ_TIME} soniyadan</small></div><span className="arrow">›</span>
       </button>
-      <div className="mode-card row-card disabled">
-        <span className="mode-ico">🔔</span><div><b>Brein-ring</b><small>Guruh bilan · tez kunda</small></div>
+      <div className="mode-card">
+        <div className="mode-head"><span className="mode-ico">👥</span><div><b>Jamoa bilan</b><small>Do'stlar bilan Botga qarshi · sardor javob beradi</small></div></div>
+        <button className="btn primary" disabled={busy} onClick={create}>Xona ochish</button>
+        <form className="answer-row" onSubmit={join}>
+          <input className="field" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="Xona kodi" maxLength={8} autoCapitalize="characters" />
+          <button className="btn ghost" disabled={busy || code.length < 4}>Kirish</button>
+        </form>
+        {err && <p className="err">{err}</p>}
       </div>
       <div className="row">
         <button className="btn ghost" onClick={() => go('leaders')}>🏆 Reyting</button>
-        {admin && <button className="btn ghost" onClick={() => go('admin')}>⚙️ Admin</button>}
+        <button className="btn ghost" onClick={() => go('submit')}>✍️ Savol yuborish</button>
       </div>
+      {admin && <button className="btn ghost big" onClick={() => go('admin')}>⚙️ Admin panel</button>}
     </div>
   )
 }
@@ -308,7 +329,7 @@ function TextQuestion({ n, q, onDone }) {
         <div className="verdict">
           <h3>{res.correct ? "✅ To'g'ri! +1 sizga" : left <= 0 && !val ? '⏱ Vaqt tugadi. +1 Botga' : "❌ Noto'g'ri. +1 Botga"}</h3>
           <p>Javob: <b>{res.a}</b></p>
-          {res.comment && <p className="comment">{res.comment}</p>}
+          {res.comment && <div className="izoh"><b>💡 Izoh</b><p>{res.comment}</p></div>}
           <button className="btn primary big" onClick={() => onDone(res.correct)}>Davom etish</button>
         </div>
       )}
@@ -458,6 +479,7 @@ function Admin({ onHome }) {
           </ol>
         </>
       )}
+      <Submissions />
       <h3>Savol qo'shish</h3>
       <form className="admin-form" onSubmit={add}>
         <div className="seg">
@@ -475,5 +497,201 @@ function Admin({ onHome }) {
         {msg && <p className="muted">{msg}</p>}
       </form>
     </div>
+  )
+}
+
+/* ---------------- Jamoa rejimi ---------------- */
+function Team({ code, me, onHome }) {
+  const [room, setRoom] = useState(null)
+  const [err, setErr] = useState('')
+  const [, tick] = useState(0)
+  const offset = useRef(0)
+  const lastRound = useRef(-1)
+  const [rotation, setRotation] = useState(0)
+  const [spinning, setSpinning] = useState(false)
+  const [answer, setAnswer] = useState('')
+  const [version, setVersion] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api('room_state', { code })
+      offset.current = r.room.now - Date.now()
+      setRoom(r.room); setErr('')
+    } catch (e) { setErr(e.message) }
+  }, [code])
+
+  useEffect(() => {
+    api('room_join', { code }).catch(e => setErr(e.message)).finally(load)
+    const t = setInterval(load, 1500)
+    const c = setInterval(() => tick(x => x + 1), 500)
+    return () => { clearInterval(t); clearInterval(c) }
+  }, [code, load])
+
+  const st = room?.state
+  const now = Date.now() + offset.current
+
+  // Har yangi raundda ruletkani aylantirish animatsiyasi
+  useEffect(() => {
+    if (!st || st.phase !== 'question' || st.round === lastRound.current) return
+    lastRound.current = st.round
+    setAnswer(''); setVersion('')
+    const target = st.sector * STEP
+    setRotation(r => { const cur = ((r % 360) + 360) % 360; let d = target - cur; if (d < 0) d += 360; return r + 5 * 360 + d })
+    if (now - st.spinAt < 4500) { setSpinning(true); haptic('heavy'); setTimeout(() => { setSpinning(false); haptic('success') }, 4300) }
+  }, [st?.round, st?.phase])
+
+  const act = async (action, data = {}) => {
+    setBusy(true)
+    try { await api(action, { code, ...data }); await load() } catch (e) { setErr(e.message) }
+    setBusy(false)
+  }
+
+  const invite = () => {
+    const link = `https://t.me/zakovat_ruletka_bot?start=room_${code}`
+    const text = `🎡 Zakovat! Jamoamga qo'shil — Botga qarshi o'ynaymiz. Xona kodi: ${code}`
+    try { tg?.openTelegramLink?.(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`) } catch {}
+    try { navigator.clipboard?.writeText(link) } catch {}
+  }
+
+  if (!room) return <div className="center">{err ? <><p>⚠️ {err}</p><button className="btn ghost" onClick={onHome}>Bosh sahifa</button></> : <div className="spinner" />}</div>
+  const isHost = room.isHost
+  const showQ = st.phase === 'question' && !spinning && now - st.spinAt >= 4800
+  const left = st.deadline ? Math.max(0, Math.ceil((st.deadline - now) / 1000)) : 0
+  const hostName = room.members.find(m => String(m.id) === String(room.host))?.name || 'Sardor'
+
+  return (
+    <div className="team">
+      <Scoreboard me={st.me} bot={st.bot} />
+      <div className="team-bar">
+        <span className="pill">🔑 {code}</span>
+        <span className="muted">👥 {room.members.filter(m => m.online).length}/{room.members.length} onlayn · sardor: {hostName}</span>
+      </div>
+
+      {st.phase === 'lobby' && (
+        <div className="page">
+          <div className="izoh"><b>Jamoa qanday o'ynaydi?</b><p>Hammangiz bitta jamoa bo'lib Botga qarshi o'ynaysiz. Har kim o'z versiyasini yozadi, yakuniy javobni sardor yuboradi. Maslahatlashish uchun Telegram guruhida ovozli chat oching 🎙. {WIN_SCORE} ball to'plagan tomon yutadi.</p></div>
+          <button className="btn ghost big" onClick={invite}>📨 Do'stlarni taklif qilish</button>
+          <ol className="list small">{room.members.map(m => <li key={m.id}><span className="nm">{m.online ? '🟢' : '⚪️'} {m.name}</span>{String(m.id) === String(room.host) && <span className="muted">sardor</span>}</li>)}</ol>
+          {isHost ? <button className="btn primary big" disabled={busy} onClick={() => act('room_spin')}>🎡 O'yinni boshlash</button>
+            : <p className="hint center-text">Sardor o'yinni boshlashini kuting…</p>}
+        </div>
+      )}
+
+      {(st.phase === 'wheel' || (st.phase === 'question' && !showQ)) && (
+        <div className="wheel-screen">
+          <div className="wheel-wrap"><WheelSvg played={st.played} rotation={rotation} spinning={spinning} highlight={st.phase === 'question' && !spinning ? st.sector : -1} /></div>
+          {st.phase === 'wheel' && (isHost
+            ? <button className="btn primary big" disabled={busy} onClick={() => act('room_spin')}>Ruletkani aylantirish</button>
+            : <p className="hint">Sardor ruletkani aylantiradi…</p>)}
+          {st.phase === 'question' && <p className="hint">{st.sector + 1}-sektor!</p>}
+        </div>
+      )}
+
+      {showQ && st.q && (
+        <div className="question">
+          <div className="q-head">
+            <span className="q-num">{st.sector + 1}-sektor · {st.q.cat}</span>
+            <span className={`timer ${left <= 10 ? 'danger' : ''}`}>{left}</span>
+          </div>
+          <div className="bar"><div style={{ width: `${Math.min(100, (left / 60) * 100)}%` }} /></div>
+          <Picture img={st.q.img} />
+          <p className="q-text">{st.q.q}</p>
+          <p className="meta">{st.q.pattern?.reduce((a, b) => a + b, 0)} ta belgi ({st.q.pattern?.join(' + ')}){st.hint ? ` · birinchi harf: ${st.hint}` : ''}</p>
+
+          <div className="versions">
+            <b>Versiyalar</b>
+            {room.versions.length === 0 && <p className="muted">Hali versiya yo'q</p>}
+            <div className="chips">{room.versions.map(v => <button key={v.id} className="vchip" onClick={() => isHost && setAnswer(v.text)}><small>{v.name}:</small> {v.text}</button>)}</div>
+            <form className="answer-row" onSubmit={e => { e.preventDefault(); if (version.trim()) { act('room_version', { text: version }); setVersion('') } }}>
+              <input className="field" value={version} onChange={e => setVersion(e.target.value)} placeholder="Versiyangiz…" autoComplete="off" />
+              <button className="btn ghost">Taklif</button>
+            </form>
+          </div>
+
+          {isHost ? (
+            <form className="answer-row" onSubmit={e => { e.preventDefault(); act('room_answer', { answer }) }}>
+              <input className="field" value={answer} onChange={e => setAnswer(e.target.value)} placeholder="Yakuniy javob (sardor)" autoComplete="off" />
+              <button className="btn primary" disabled={busy || !answer.trim()}>Javob</button>
+            </form>
+          ) : <p className="muted center-text">Yakuniy javobni sardor ({hostName}) yuboradi</p>}
+        </div>
+      )}
+
+      {st.phase === 'result' && st.result && (
+        <div className="verdict">
+          <h3>{st.result.correct ? "✅ To'g'ri! +1 jamoaga" : st.result.timeout ? '⏱ Vaqt tugadi. +1 Botga' : "❌ Noto'g'ri. +1 Botga"}</h3>
+          {st.q && <p className="q-text small">{st.q.q}</p>}
+          {!st.result.correct && st.result.given && <p className="muted">Jamoa javobi: {st.result.given}</p>}
+          <p>To'g'ri javob: <b>{st.result.a}</b></p>
+          {st.result.comment && <div className="izoh"><b>💡 Izoh</b><p>{st.result.comment}</p></div>}
+          {isHost ? <button className="btn primary big" disabled={busy} onClick={() => act('room_next')}>Davom etish</button> : <p className="hint">Sardor davom ettiradi…</p>}
+        </div>
+      )}
+
+      {st.phase === 'end' && (
+        <div className="end">
+          <div className="trophy">{st.me > st.bot ? '🏆' : '🤖'}</div>
+          <h2>{st.me > st.bot ? 'Jamoa yutdi!' : 'Bu safar Bot yutdi'}</h2>
+          <p className="final">{st.me} : {st.bot}</p>
+          {isHost && <button className="btn primary big" onClick={() => act('room_restart')}>Yana o'ynash</button>}
+          <button className="btn ghost big" onClick={onHome}>🏠 Bosh sahifa</button>
+        </div>
+      )}
+      {err && <p className="err">{err}</p>}
+    </div>
+  )
+}
+
+/* ---------------- Savol yuborish ---------------- */
+function Submit({ onHome }) {
+  const [f, setF] = useState({ q: '', a: '', alts: '', comment: '' })
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const send = async (e) => {
+    e.preventDefault(); setBusy(true); setMsg('')
+    try { await api('submit', f); setMsg('✅ Rahmat! Savolingiz moderatsiyaga yuborildi. Tasdiqlansa, o\'yinda muallif ismingiz bilan chiqadi.'); setF({ q: '', a: '', alts: '', comment: '' }); haptic('success') }
+    catch (x) { setMsg('⚠️ ' + x.message) }
+    setBusy(false)
+  }
+  const b = k => ({ value: f[k], onChange: e => setF({ ...f, [k]: e.target.value }) })
+  return (
+    <div className="page">
+      <div className="page-head"><button className="link" onClick={onHome}>← Orqaga</button><h2>✍️ Savol yuborish</h2></div>
+      <div className="izoh"><b>Yaxshi savol qanday bo'ladi?</b><p>Javobni yodlab emas, o'ylab topish mumkin bo'lsin. Kalit so'zni ALFA, IKS kabi so'z bilan almashtirishingiz mumkin. Javob qisqa — bitta-ikkita so'z. Izohda nega aynan shu javob ekanini tushuntiring.</p></div>
+      <form className="admin-form" onSubmit={send}>
+        <textarea className="field" rows="6" placeholder="Savol matni" {...b('q')} />
+        <input className="field" placeholder="To'g'ri javob" {...b('a')} />
+        <input className="field" placeholder="Qabul qilinadigan boshqa javoblar (vergul bilan)" {...b('alts')} />
+        <textarea className="field" rows="3" placeholder="Izoh: nega aynan shu javob?" {...b('comment')} />
+        <button className="btn primary big" disabled={busy}>Yuborish</button>
+        {msg && <p className="muted">{msg}</p>}
+      </form>
+    </div>
+  )
+}
+
+function Submissions() {
+  const [items, setItems] = useState(null)
+  const [lvl, setLvl] = useState({})
+  const load = () => api('submissions').then(r => setItems(r.items)).catch(() => setItems([]))
+  useEffect(() => { load() }, [])
+  const decide = async (id, approve) => { await api('decide', { id, approve, level: lvl[id] || 2 }).catch(() => {}); load() }
+  if (!items) return null
+  return (
+    <>
+      <h3>Yuborilgan savollar ({items.length})</h3>
+      {items.length === 0 && <p className="muted">Yangi savol yo'q.</p>}
+      {items.map(it => (
+        <div key={it.id} className="mode-card">
+          <small className="muted">{it.name}</small>
+          <p className="q-text small">{it.q}</p>
+          <p>Javob: <b>{it.a}</b>{it.alts?.length ? <span className="muted"> ({it.alts.join(', ')})</span> : null}</p>
+          {it.comment && <p className="muted">💡 {it.comment}</p>}
+          <div className="seg">{LEVELS.slice(0, 3).map(([k, t]) => <button key={k} type="button" className={(lvl[it.id] || '2') === k ? 'on' : ''} onClick={() => setLvl({ ...lvl, [it.id]: k })}>{t}</button>)}</div>
+          <div className="row"><button className="btn ghost" onClick={() => decide(it.id, false)}>❌ Rad etish</button><button className="btn primary" onClick={() => decide(it.id, true)}>✅ Qabul</button></div>
+        </div>
+      ))}
+    </>
   )
 }

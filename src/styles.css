@@ -153,3 +153,14 @@ textarea.field { resize: vertical; font-size: 15px; }
 .list.small li { padding: 8px 10px; font-size: 14px; }
 .admin-form { display: flex; flex-direction: column; gap: 10px; padding-bottom: 30px; }
 .end .btn.big { width: 100%; }
+.izoh { background: rgba(243,210,122,.08); border: 1px solid rgba(243,210,122,.35); border-radius: 14px; padding: 12px 14px; text-align: left; }
+.izoh b { color: var(--gold); display: block; margin-bottom: 4px; }
+.izoh p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--text); }
+.q-text.small { font-size: 15px; padding: 12px; }
+.team { display: flex; flex-direction: column; gap: 10px; }
+.team-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.versions { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.versions b { color: var(--gold); font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vchip { background: #22222b; border: 1px solid #3a3a45; color: var(--text); border-radius: 99px; padding: 6px 10px; font-size: 14px; cursor: pointer; }
+.vchip small { color: var(--muted); }

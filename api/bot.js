@@ -6,6 +6,16 @@ export default async function handler(req, res) {
   if (msg?.chat?.type === 'private') {
     const app = process.env.APP_URL || `https://${req.headers.host}`
     const name = msg.from?.first_name || ''
+    const m = String(msg.text || '').match(/^\/start\s+room_([A-Z0-9]{4,8})/i)
+    if (m) {
+      const code = m[1].toUpperCase()
+      await tg('sendMessage', {
+        chat_id: msg.chat.id,
+        text: `👥 Sizni Zakovat jamoasiga taklif qilishdi!\n\nXona kodi: ${code}\nPastdagi tugmani bosib jamoaga qo'shiling. Maslahatlashish uchun guruhda ovozli chat oching 🎙`,
+        reply_markup: { inline_keyboard: [[{ text: "👥 Jamoaga qo'shilish", web_app: { url: `${app}/?room=${code}` } }]] },
+      })
+      return res.status(200).json({ ok: true })
+    }
     await tg('sendMessage', {
       chat_id: msg.chat.id,
       text: `🎡 Salom${name ? ', ' + name : ''}! Zakovat o'yiniga xush kelibsiz.\n\nRuletkani aylantiring, savollarga javob bering va Botni yenging. Tezkor «Blits» rejimi ham bor.\n\nBoshlash uchun pastdagi tugmani bosing 👇`,

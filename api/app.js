@@ -1,6 +1,7 @@
 import { rpc, verifyInitData, checkText, publicQ, ADMIN_IDS } from './_lib.js'
+import { roomAction } from './_room.js'
 
-const LEVELS = { '1': [1], '2': [2], '3': [3], mix: [2, 3] }
+const LEVELS = { '1': [1, 2], '2': [2], '3': [3], mix: [1, 2, 3] }
 const TEXT_LIMIT_MS = 95_000 // 60 s + zaxira
 
 export default async function handler(req, res) {
@@ -23,6 +24,8 @@ export default async function handler(req, res) {
 
     const user = await rpc('zk_upsert_user', { p_id: uid, p_first: first, p_username: username, p_admin: admin })
     const isAdmin = !!user?.is_admin
+
+    if (String(action).startsWith('room_')) return roomAction(action, body, uid, user, res)
 
     switch (action) {
       case 'me':
@@ -94,6 +97,24 @@ export default async function handler(req, res) {
         const n = await rpc('zk_add_questions', { p_items: [item] })
         return res.json({ added: n })
       }
+
+      case 'submit': {
+        const q = String(body.q || '').trim(), a = String(body.a || '').trim()
+        if (q.length < 30) return res.status(400).json({ error: 'Savol juda qisqa (kamida 30 belgi)' })
+        if (!a) return res.status(400).json({ error: 'Javobni yozing' })
+        const alts = String(body.alts || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 10)
+        const ok = await rpc('zk_submit', { p_id: uid, p_name: user?.name || first, p_q: q, p_a: a, p_alts: alts, p_comment: String(body.comment || '') })
+        if (!ok) return res.status(429).json({ error: 'Bugun juda ko\'p savol yubordingiz' })
+        return res.json({ ok: true })
+      }
+
+      case 'submissions':
+        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
+        return res.json({ items: await rpc('zk_submissions_list') })
+
+      case 'decide':
+        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
+        return res.json({ ok: await rpc('zk_submission_decide', { p_sid: Number(body.id), p_approve: !!body.approve, p_level: Number(body.level) || 2, p_cat: String(body.cat || '') }) })
 
       default:
         return res.status(400).json({ error: 'unknown action' })
