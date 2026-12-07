@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import { CAPITALS, ELEMENTS, BOOKS, INVENTORS, REGIONS, CURRENCIES, CHOICES, YESNO, PROVERBS, ANAGRAMS } from './data.js'
 import { LOGIC, EMOJI } from './handwritten.js'
+import { ZAKOVAT, ZAKOVAT2 } from './zakovat.js'
 import { pictureQuestions } from './pictures.js'
 import { QUESTIONS as OLD } from './old_questions.js'
 
@@ -87,6 +88,9 @@ ANAGRAMS.forEach(([word, cat]) => {
 
 // 12) Mantiqiy va topishmoqlar
 for (const [q, a, lvl, cat, alts, c] of LOGIC) text(q, a, lvl, cat, alts, c)
+
+// 12b) Zakovat uslubidagi savollar
+for (const [q, a, lvl, cat, alts, c] of [...ZAKOVAT, ...ZAKOVAT2]) text(q, a, lvl, cat, alts, c)
 
 // 13) Emoji-topishmoqlar (rasmli)
 for (const [emoji, q, a, lvl, cat, alts] of EMOJI) text(q, a, lvl, cat, alts, '', emoji)
