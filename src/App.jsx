@@ -147,10 +147,10 @@ function Home({ user, admin, level, setLevel, go, openRoom }) {
 }
 
 /* ---------------- Ruletka ---------------- */
-function Scoreboard({ me, bot, label = 'Bot' }) {
+function Scoreboard({ me, bot, label = 'Bot', meLabel = 'Siz' }) {
   return (
     <div className="score">
-      <div className="side me"><span>Siz</span><b>{me}</b></div>
+      <div className="side me"><span>{meLabel}</span><b>{me}</b></div>
       <div className="vs">:</div>
       <div className="side bot"><b>{bot}</b><span>{label}</span></div>
     </div>
@@ -562,7 +562,7 @@ function Team({ code, me, onHome }) {
 
   return (
     <div className="team">
-      <Scoreboard me={st.me} bot={st.bot} />
+      <Scoreboard me={st.me} bot={st.bot} meLabel="Jamoa" />
       <div className="team-bar">
         <span className="pill">🔑 {code}</span>
         <span className="muted">👥 {room.members.filter(m => m.online).length}/{room.members.length} onlayn · sardor: {hostName}</span>
