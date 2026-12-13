@@ -19,6 +19,8 @@ export default async function handler(req, res) {
     })
     out.commands = await tg('setMyCommands', { commands: [{ command: 'start', description: "O'yinni boshlash" }] })
     out.menu = await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: "O'ynash", web_app: { url: app } } })
+    out.desc = await tg('setMyDescription', { description: "🎬 KINO ZAKOVAT — filmlar, rejissyorlar, aktyorlar va kadrlar bo'yicha Zakovat uslubidagi o'yin.\n\n🎡 15 sektorli ruletka\n⚡ Blits\n👥 Do'stlar bilan jamoa\n\nBegzodni yenga olasizmi? 😎 «Start»ni bosing!" })
+    out.short = await tg('setMyShortDescription', { short_description: "🎬 Kino Zakovat — kino bo'yicha intellektual o'yin. Begzodni yenga olasizmi? 😎" })
   }
   res.json(out)
   } catch (e) { console.error(e); res.status(500).json({ error: String(e.message || e) }) }

@@ -12,6 +12,7 @@ export default function App() {
   const [admin, setAdmin] = useState(false)
   const [error, setError] = useState('')
   const [level, setLevel] = useState(() => { try { return localStorage.getItem('zk_level') || 'mix' } catch { return 'mix' } })
+  const [notice, setNotice] = useState('')
   const [last, setLast] = useState(null) // oxirgi o'yin natijasi
   const [room, setRoom] = useState(() => {
     try {
@@ -24,7 +25,16 @@ export default function App() {
 
   useEffect(() => {
     try { tg?.ready(); tg?.expand(); tg?.setHeaderColor?.('#0b0b0f'); tg?.setBackgroundColor?.('#0b0b0f'); tg?.disableVerticalSwipes?.() } catch {}
-    api('me').then(r => { setUser(r.user); setAdmin(r.admin); setScreen(r.user?.name ? (room ? 'team' : 'home') : 'register') })
+    try { if (location.search) history.replaceState(null, '', location.pathname) } catch {}
+    api('me').then(async r => {
+      setUser(r.user); setAdmin(r.admin)
+      if (!r.user?.name) return setScreen('register')
+      if (room) {
+        try { await api('room_join', { code: room }); return setScreen('team') }
+        catch { setRoom(null); setNotice("Bu xona endi mavjud emas — bosh sahifaga o'tdingiz.") }
+      }
+      setScreen('home')
+    })
       .catch(e => { setError(e.message); setScreen('error') })
   }, [])
 
@@ -57,7 +67,7 @@ export default function App() {
       {screen === 'error' && <div className="center"><p>⚠️ {error}</p><button className="btn ghost" onClick={() => location.reload()}>Qayta urinish</button></div>}
       {screen === 'register' && <Register user={user} onDone={u => { setUser(u); setScreen(room ? 'team' : 'home') }} />}
       {screen === 'home' && (
-        <Home user={user} admin={admin} level={level}
+        <Home user={user} admin={admin} level={level} notice={notice} clearNotice={() => setNotice("")}
           setLevel={l => { setLevel(l); try { localStorage.setItem('zk_level', l) } catch {} }}
           go={setScreen} openRoom={c => { setRoom(c); setScreen('team') }} />
       )}
@@ -100,7 +110,7 @@ function Register({ user, onDone }) {
 }
 
 /* ---------------- Bosh sahifa ---------------- */
-function Home({ user, admin, level, setLevel, go, openRoom }) {
+function Home({ user, admin, level, setLevel, go, openRoom, notice, clearNotice }) {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -108,8 +118,8 @@ function Home({ user, admin, level, setLevel, go, openRoom }) {
   const join = async (e) => { e.preventDefault(); setBusy(true); setErr(''); try { const r = await api('room_join', { code }); openRoom(r.code) } catch (x) { setErr(x.message) } setBusy(false) }
   return (
     <div className="home">
-      <div className="logo">ZAKOVAT</div>
-      <p className="tag">🎬 Kino bo'yicha intellektual o'yin</p>
+      <div className="hero"><img src="/afisha.jpg" alt="Kino Zakovat" /></div>
+      {notice && <p className="notice" onClick={clearNotice}>{notice}</p>}
       <p className="hello">Salom, {user?.name}!</p>
       <div className="stats">
         <div><b>{user?.games || 0}</b><span>o'yin</span></div>
@@ -597,7 +607,7 @@ function Team({ code, me, onHome }) {
             <span className="q-num">{st.sector + 1}-sektor · {st.q.cat}</span>
             <span className={`timer ${left <= 10 ? 'danger' : ''}`}>{left}</span>
           </div>
-          <div className="bar"><div style={{ width: `${Math.min(100, (left / 30) * 100)}%` }} /></div>
+          <div className="bar"><div style={{ width: `${Math.min(100, (left / 45) * 100)}%` }} /></div>
           <Picture img={st.q.img} />
           <p className="q-text">{st.q.q}</p>
           <p className="meta">{st.q.pattern?.reduce((a, b) => a + b, 0)} ta belgi ({st.q.pattern?.join(' + ')}){st.hint ? ` · birinchi harf: ${st.hint}` : ''}</p>

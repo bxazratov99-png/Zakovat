@@ -1,7 +1,7 @@
 import { rpc, checkText, publicQ } from './_lib.js'
 
 export const SECTORS = 15, WIN = 8
-const SPIN_MS = 5000, ANSWER_MS = 30_000, HINT_MS = 15_000, GRACE_MS = 15_000
+const SPIN_MS = 5000, ANSWER_MS = 45_000, HINT_MS = 20_000, GRACE_MS = 15_000
 const LEVELS = { '1': [2], '2': [2, 3], '3': [3], mix: [2, 3] }
 
 const newCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('')

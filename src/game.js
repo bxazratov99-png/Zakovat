@@ -1,7 +1,7 @@
 export const SECTORS = 15
 export const WIN_SCORE = 8 // 15 tadan ko'pchilik
-export const ANSWER_TIME = 30
-export const HINT_AT = 15 // shuncha soniya qolganda bitta harf ochiladi
+export const ANSWER_TIME = 45
+export const HINT_AT = 20 // shuncha soniya qolganda bitta harf ochiladi
 
 const DIGRAPHS = ["O'", "G'", 'SH', 'CH']
 const APOS = /[‘’ʻʼ`]/g

@@ -9,16 +9,16 @@ export default async function handler(req, res) {
     const m = String(msg.text || '').match(/^\/start\s+room_([A-Z0-9]{4,8})/i)
     if (m) {
       const code = m[1].toUpperCase()
-      await tg('sendMessage', {
-        chat_id: msg.chat.id,
-        text: `👥 Sizni Zakovat jamoasiga taklif qilishdi!\n\nXona kodi: ${code}\nPastdagi tugmani bosib jamoaga qo'shiling. Maslahatlashish uchun guruhda ovozli chat oching 🎙`,
+      await tg('sendPhoto', {
+        chat_id: msg.chat.id, photo: `${app}/afisha.jpg`,
+        caption: `👥 Sizni Kino Zakovat jamoasiga taklif qilishdi!\n\nXona kodi: ${code}\nPastdagi tugmani bosib jamoaga qo'shiling. Maslahatlashish uchun guruhda ovozli chat oching 🎙`,
         reply_markup: { inline_keyboard: [[{ text: "👥 Jamoaga qo'shilish", web_app: { url: `${app}/?room=${code}` } }]] },
       })
       return res.status(200).json({ ok: true })
     }
-    await tg('sendMessage', {
-      chat_id: msg.chat.id,
-      text: `🎡 Salom${name ? ', ' + name : ''}! Kino Zakovat'ga xush kelibsiz 🎬\n\nFilmlar, rejissyorlar, aktyorlar va kino qahramonlari haqida Zakovat uslubidagi savollar: ruletkani aylantiring, o'ylang va Botni yenging. Do'stlar bilan jamoa bo'lib ham o'ynash mumkin.\n\nBoshlash uchun pastdagi tugmani bosing 👇`,
+    await tg('sendPhoto', {
+      chat_id: msg.chat.id, photo: `${app}/afisha.jpg`,
+      caption: `🎬 Salom${name ? ', ' + name : ''}! Kino Zakovat'ga xush kelibsiz 🎬\n\nFilmlar, rejissyorlar, aktyorlar va kino qahramonlari haqida Zakovat uslubidagi savollar: ruletkani aylantiring, o'ylang va Begzodni yenging 😎. Do'stlar bilan jamoa bo'lib ham o'ynash mumkin.\n\nBoshlash uchun pastdagi tugmani bosing 👇`,
       reply_markup: { inline_keyboard: [[{ text: "🎡 O'ynash", web_app: { url: app } }]] },
     })
   }
