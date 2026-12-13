@@ -78,6 +78,7 @@ export function pattern(a) {
 export function publicQ(q) {
   if (!q) return null
   const out = { id: q.id, type: q.type, q: q.q, level: q.level, cat: q.cat, img: q.img || null }
+  if (q.img_full) out.hasFull = true
   if (q.type === 'text') out.pattern = pattern(q.a)
   else out.options = q.options
   return out

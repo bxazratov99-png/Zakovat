@@ -257,6 +257,7 @@ function Wheel({ played, onLanded, err }) {
 function Picture({ img }) {
   if (!img) return null
   if (img.startsWith('<svg')) return <div className="pic" dangerouslySetInnerHTML={{ __html: img }} />
+  if (img.startsWith('/') || img.startsWith('http')) return <div className="photo"><img src={img} alt="" /></div>
   return <div className="emoji-pic">{img}</div>
 }
 
@@ -329,6 +330,7 @@ function TextQuestion({ n, q, onDone }) {
         <div className="verdict">
           <h3>{res.correct ? "✅ To'g'ri! +1 sizga" : left <= 0 && !val ? '⏱ Vaqt tugadi. +1 Botga' : "❌ Noto'g'ri. +1 Botga"}</h3>
           <p>Javob: <b>{res.a}</b></p>
+          {res.img_full && <div className="photo full"><img src={res.img_full} alt="" /></div>}
           {res.comment && <div className="izoh"><b>💡 Izoh</b><p>{res.comment}</p></div>}
           <button className="btn primary big" onClick={() => onDone(res.correct)}>Davom etish</button>
         </div>
@@ -624,6 +626,7 @@ function Team({ code, me, onHome }) {
           {st.q && <p className="q-text small">{st.q.q}</p>}
           {!st.result.correct && st.result.given && <p className="muted">Jamoa javobi: {st.result.given}</p>}
           <p>To'g'ri javob: <b>{st.result.a}</b></p>
+          {st.result.img_full && <div className="photo full"><img src={st.result.img_full} alt="" /></div>}
           {st.result.comment && <div className="izoh"><b>💡 Izoh</b><p>{st.result.comment}</p></div>}
           {isHost ? <button className="btn primary big" disabled={busy} onClick={() => act('room_next')}>Davom etish</button> : <p className="hint">Sardor davom ettiradi…</p>}
         </div>

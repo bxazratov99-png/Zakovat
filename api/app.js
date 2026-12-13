@@ -65,7 +65,7 @@ export default async function handler(req, res) {
         }
         if (q.answered) correct = false
         await rpc('zk_answer', { p_id: uid, p_qid: q.id, p_correct: correct })
-        return res.json({ correct, a: q.a, comment: q.comment || '' })
+        return res.json({ correct, a: q.a, comment: q.comment || '', img_full: q.img_full || null })
       }
 
       case 'finish': {

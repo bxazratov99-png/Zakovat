@@ -1,0 +1,23 @@
+// Posterlardan qirqilgan kadrlar: [fayl, javob, muqobillar, ishora, izoh, daraja, turi]
+export const POSTERS = [
+  ['002', 'Leon', ['Léon', 'Leon kiler', 'Leon killer', 'Леон'], 'fransuz rejissyorining Nyu-Yorkdagi filmi, 1994-yil.', '"Leon" (1994) — Matilda (Natali Portman) va Leon (Jan Reno).', 2, 'film'],
+  ['003', 'Boshlanish', ['Inception', 'Nachalo', 'Начало'], 'bu buyum filmning so\'nggi kadrida ham bor.', '"Boshlanish" (2010) — Kobbning totemi, aylanayotgan pildiroq.', 2, 'film'],
+  ['004', 'Jang klubi', ['Fight Club', 'Boytsovskiy klub', 'Бойцовский клуб', 'Mushtlashuv klubi'], '1999-yil, bu film haqida gapirmaslik qoidasi bor.', '"Jang klubi" (1999) — Marla Singer (Xelena Bonem Karter).', 2, 'film'],
+  ['005', 'Solga qo\'ng\'iroq qiling', ['Better Call Saul', 'Luchshe zvonite Solu', 'Лучше звоните Солу', 'Solga qongiroq qiling', 'Saul'], 'Albukerke shahri, advokat.', '"Solga qo\'ng\'iroq qiling" (Better Call Saul) — Jimmi Makgill / Sol Gudman (Bob Odenkirk).', 3, 'serial'],
+  ['006', 'Bir paytlar Gollivudda', ['Once Upon a Time in Hollywood', 'Odnazhdy v Gollivude', 'Однажды в… Голливуде', 'Bir paytlar... Gollivudda'], 'voqealar 1969-yilda kechadi.', '"Bir paytlar... Gollivudda" (2019) — Klif But (Bred Pitt), Oskar.', 2, 'film'],
+  ['008', 'Shoushenkdan qochish', ['The Shawshank Redemption', 'Pobeg iz Shoushenka', 'Побег из Шоушенка', 'Shoushenk'], 'kiyimdagi raqamga e\'tibor bering.', '"Shoushenkdan qochish" (1994) — Red (Morgan Friman).', 2, 'film'],
+  ['010', 'Haqiqiy detektiv', ['True Detective', 'Nastoyashchiy detektiv', 'Настоящий детектив'], 'serial, Luiziana, 1-mavsum.', '"Haqiqiy detektiv" (1-mavsum, 2014) — Rast Koul (Metyu Makkonaxi).', 3, 'serial'],
+  ['011', 'Qariyalar uchun mamlakat emas', ['No Country for Old Men', 'Starikam tut ne mesto', 'Старикам тут не место'], '2007-yil, Texas.', '"Qariyalar uchun mamlakat emas" (2007) — Anton Chigur (Xaviyer Bardem).', 3, 'film'],
+  ['012', 'Mexanik apelsin', ['A Clockwork Orange', 'Zavodnoy apelsin', 'Заводной апельсин'], '1971-yil, sut bari.', '"Mexanik apelsin" (1971) — Aleks Delarj (Malkolm Makdauell) sut barida.', 2, 'film'],
+  ['013', 'Ameli', ['Amelie', 'Amélie', 'Амели'], 'Parij, 2001-yil.', '"Ameli" (2001) — Odri Totu.', 2, 'film'],
+  ['014', 'Solga qo\'ng\'iroq qiling', ['Better Call Saul', 'Luchshe zvonite Solu', 'Лучше звоните Солу', 'Solga qongiroq qiling', 'Saul'], 'serial, Albukerke, advokat ayol.', '"Solga qo\'ng\'iroq qiling" — Kim Uekslar (Ria Sixorn).', 3, 'serial'],
+  ['015', 'Memento', ['Мементо', 'Помни'], '2000-yil, voqealar teskari tartibda.', '"Memento" (2000) — Leonard Shelbi (Gay Pirs).', 3, 'film'],
+  ['016', 'Qotillik xotiralari', ['Memories of Murder', 'Vospominaniya ob ubiystve', 'Воспоминания об убийстве', 'Qotillik haqida xotiralar'], 'Janubiy Koreya, 2003-yil, tergov.', '"Qotillik xotiralari" (2003) — Bong Jun Xo, bosh rolda Son Kan Xo.', 3, 'film'],
+  ['017', 'Parazitlar', ['Parasite', 'Parazity', 'Паразиты', 'Parazit'], 'ular nimanidir tutmoqchi.', '"Parazitlar" (2019) — Ki Vu va Ki Jon.', 2, 'film'],
+  ['018', 'Oldboy', ['Олдбой', 'Old boy'], 'Janubiy Koreya, 2003-yil.', '"Oldboy" (2003) — O De Su (Choy Min Sik).', 2, 'film'],
+  ['019', 'Taksi haydovchisi', ['Taxi Driver', 'Taksist', 'Таксист', 'Taksi haydovchi'], '1976-yil, tungi shahar.', '"Taksi haydovchisi" (1976) — Trevis Bikl.', 2, 'film'],
+  ['020', '2001: Koinot odisseyasi', ['2001', '2001 Space Odyssey', '2001: A Space Odyssey', 'Kosmicheskaya odisseya 2001', 'Koinot odisseyasi'], '1968-yil.', '"2001: Koinot odisseyasi" (1968) — astronavt Deyv Bouman.', 2, 'film'],
+  ['022', 'Dyunkerk', ['Dunkirk', 'Дюнкерк', 'Dyunkirk'], 'Ikkinchi jahon urushi, qirg\'oq.', '"Dyunkerk" (2017) — qirg\'oqda yonayotgan Spitfayr va uchuvchi Farrier (Tom Xardi).', 2, 'film'],
+  ['024', 'Yangi kinoteatr Paradiso', ['Cinema Paradiso', 'Paradiso', 'Novyy kinoteatr Paradizo', 'Kinoteatr Paradiso'], 'italyan filmi, 1988-yil.', '"Yangi kinoteatr Paradiso" (1988) — kichkina Toto.', 3, 'film'],
+  ['025', 'La-La Lend', ['La La Land', 'Lalalend', 'Ла-Ла Ленд'], 'muzikl, 2016-yil.', '"La-La Lend" (2016) — Rayan Gosling va Emma Stoun.', 2, 'film'],
+]

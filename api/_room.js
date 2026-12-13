@@ -18,7 +18,7 @@ async function resolve(room, answerText, byTimeout) {
   const correct = !byTimeout && !!q && checkText(answerText, q)
   const played = [...s.played]; played[s.sector] = correct ? 'me' : 'bot'
   const me = s.me + (correct ? 1 : 0), bot = s.bot + (correct ? 0 : 1)
-  const next = { ...s, phase: 'result', played, me, bot, result: { correct, given: answerText || '', a: q?.a || '', comment: q?.comment || '', timeout: !!byTimeout } }
+  const next = { ...s, phase: 'result', played, me, bot, result: { correct, given: answerText || '', a: q?.a || '', comment: q?.comment || '', img_full: q?.img_full || null, timeout: !!byTimeout } }
   const ok = await save(room.code, next, s.round)
   if (ok) await rpc('zk_answer', { p_id: room.host, p_qid: s.qid, p_correct: correct }).catch(() => {})
   return ok
