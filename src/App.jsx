@@ -480,6 +480,56 @@ const TEMPLATES = [
   ['Hali o\'ynamaganlarga', "🎡 Siz Kino Zakovat'ga kirgansiz, lekin hali bir marta ham o'ynamadingiz!\n\nRuletkani aylantiring, kino haqidagi savolga javob bering va Begzodni yenging. Bir o'yin 5 daqiqa ham olmaydi 😉"],
 ]
 
+function Chat() {
+  const [list, setList] = useState(null)
+  const [open, setOpen] = useState(null)
+  const [msgs, setMsgs] = useState([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const endRef = useRef(null)
+  const loadList = () => api('chats').then(r => setList(r.chats)).catch(e => setErr(e.message))
+  const loadChat = (id) => api('chat', { tg_id: id }).then(r => { setMsgs(r.messages); setTimeout(() => endRef.current?.scrollIntoView(), 50) }).catch(e => setErr(e.message))
+  useEffect(() => { loadList(); const t = setInterval(loadList, 15000); return () => clearInterval(t) }, [])
+  useEffect(() => { if (!open) return; loadChat(open.tg_id); const t = setInterval(() => loadChat(open.tg_id), 5000); return () => clearInterval(t) }, [open])
+  const send = async (e) => {
+    e.preventDefault(); if (!text.trim()) return
+    setBusy(true); setErr('')
+    try { await api('chat_send', { tg_id: open.tg_id, text }); setText(''); haptic('success'); loadChat(open.tg_id); loadList() } catch (x) { setErr(x.message) }
+    setBusy(false)
+  }
+  const unread = (list || []).reduce((a, c) => a + (c.unread || 0), 0)
+  return (
+    <div className="mode-card chat">
+      <h3>💬 Chat {unread > 0 && <span className="badge">{unread}</span>}</h3>
+      {err && <p className="err">{err}</p>}
+      {!open && (!list ? <div className="spinner" /> : list.length === 0 ? <p className="muted">Hali hech kim botga yozmagan.</p> : (
+        <ol className="list small">
+          {list.map(c => (
+            <li key={c.tg_id} onClick={() => { setOpen(c); setMsgs([]) }} className="click">
+              <span className="nm">{c.unread > 0 ? '🔵' : '⚪️'} {c.name || c.tg_id} {c.username && <span className="muted">@{c.username}</span>}<br /><small className="muted">{c.last_admin ? 'Siz: ' : ''}{(c.last_text || '').slice(0, 50)}</small></span>
+              <span className="muted">{ago(c.last_at)}{c.unread > 0 ? ` · ${c.unread} yangi` : ''}</span>
+            </li>
+          ))}
+        </ol>
+      ))}
+      {open && (
+        <>
+          <p className="notice"><button className="link" onClick={() => { setOpen(null); loadList() }}>← Ro'yxat</button> · <b>{open.name}</b> {open.username && <a href={`https://t.me/${open.username}`}>@{open.username}</a>}</p>
+          <div className="thread">
+            {msgs.map(m => <div key={m.id} className={`bubble ${m.from_admin ? 'out' : 'in'}`}>{m.text}<small>{new Date(m.created_at).toLocaleString('uz', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</small></div>)}
+            <div ref={endRef} />
+          </div>
+          <form className="answer-row" onSubmit={send}>
+            <input className="field" value={text} onChange={e => setText(e.target.value)} placeholder="Javob yozing…" />
+            <button className="btn primary" disabled={busy || !text.trim()}>{busy ? '…' : 'Yuborish'}</button>
+          </form>
+        </>
+      )}
+    </div>
+  )
+}
+
 function Broadcast({ target, clearTarget }) {
   const [c, setC] = useState(null)
   const [seg, setSeg] = useState('old')
@@ -548,6 +598,7 @@ function Admin({ onHome }) {
     <div className="page">
       <div className="page-head"><button className="link" onClick={onHome}>← Orqaga</button><h2>⚙️ Admin</h2></div>
       {err && <p className="err">{err}</p>}
+      <Chat />
       {s && (
         <>
           <button className="btn ghost" onClick={load}>🔄 Yangilash</button>

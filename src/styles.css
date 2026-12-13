@@ -174,3 +174,10 @@ textarea.field { resize: vertical; font-size: 15px; }
 .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 select.field { width: 100%; }
 #bc { gap: 10px; display: flex; flex-direction: column; }
+.chat .click { cursor: pointer; }
+.badge { background: #e74c3c; color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 13px; margin-left: 6px; }
+.thread { max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
+.bubble { max-width: 82%; padding: 8px 10px; border-radius: 12px; white-space: pre-wrap; word-break: break-word; text-align: left; font-size: 14px; }
+.bubble small { display: block; opacity: .55; font-size: 11px; margin-top: 3px; }
+.bubble.in { align-self: flex-start; background: rgba(255,255,255,.08); }
+.bubble.out { align-self: flex-end; background: rgba(242,196,84,.2); }

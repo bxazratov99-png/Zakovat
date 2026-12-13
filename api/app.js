@@ -82,6 +82,24 @@ export default async function handler(req, res) {
         if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         return res.json({ stats: await rpc('zk_admin') })
 
+      case 'chats':
+        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
+        return res.json({ chats: await rpc('zk_chats') })
+
+      case 'chat':
+        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
+        return res.json({ messages: await rpc('zk_chat', { p_tg: Number(body.tg_id) }) })
+
+      case 'chat_send': {
+        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
+        const text = String(body.text || '').trim().slice(0, 4000)
+        if (!text) return res.status(400).json({ error: 'Bo\'sh xabar' })
+        const r = await tg('sendMessage', { chat_id: Number(body.tg_id), text })
+        if (!r.ok) return res.status(400).json({ error: r.description === 'Forbidden: bot was blocked by the user' ? 'Bu odam botni bloklagan' : (r.description || 'Yuborilmadi') })
+        await rpc('zk_msg_add', { p_tg: Number(body.tg_id), p_text: text, p_admin: true, p_kind: 'text' })
+        return res.json({ ok: true })
+      }
+
       case 'segments':
         if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         return res.json({ counts: await rpc('zk_segment_counts') })
