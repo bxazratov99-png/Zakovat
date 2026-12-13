@@ -454,6 +454,15 @@ function Leaders({ onHome }) {
 }
 
 /* ---------------- Admin ---------------- */
+function ago(t) {
+  if (!t) return '—'
+  const m = Math.floor((Date.now() - new Date(t).getTime()) / 60000)
+  if (m < 10) return 'hozir'
+  if (m < 60) return `${m} daq oldin`
+  if (m < 1440) return `${Math.floor(m / 60)} soat oldin`
+  return `${Math.floor(m / 1440)} kun oldin`
+}
+
 function Admin({ onHome }) {
   const [s, setS] = useState(null)
   const [err, setErr] = useState('')
@@ -475,19 +484,32 @@ function Admin({ onHome }) {
       {err && <p className="err">{err}</p>}
       {s && (
         <>
+          <button className="btn ghost" onClick={load}>🔄 Yangilash</button>
           <div className="stats">
-            <div><b>{s.users}</b><span>foydalanuvchi</span></div>
-            <div><b>{s.users_today}</b><span>24 soatda</span></div>
-            <div><b>{s.games}</b><span>o'yin</span></div>
+            <div><b>{s.online}</b><span>🟢 hozir onlayn</span></div>
+            <div><b>{s.users_today}</b><span>24 soatda kirgan</span></div>
+            <div><b>{s.new_today}</b><span>bugun yangi</span></div>
           </div>
           <div className="stats">
-            <div><b>{s.questions_total}</b><span>savol</span></div>
+            <div><b>{s.users}</b><span>jami odam</span></div>
+            <div><b>{s.games_today}</b><span>bugungi o'yin</span></div>
+            <div><b>{s.rooms_active}</b><span>faol jamoa xonasi</span></div>
+          </div>
+          <div className="stats">
+            <div><b>{s.games}</b><span>jami o'yin</span></div>
             <div><b>{s.answers}</b><span>javob</span></div>
+            <div><b>{s.questions_total}</b><span>savol</span></div>
           </div>
-          <h3>Oxirgi foydalanuvchilar</h3>
+          <h3>Foydalanuvchilar (oxirgi faollik bo'yicha)</h3>
           <ol className="list small">
             {s.recent.map(u => (
-              <li key={u.tg_id}><span className="nm">{u.name || '—'} {u.tg_username && <span className="muted">@{u.tg_username}</span>}</span><span className="muted">{u.games} o'yin · {u.correct}/{u.answered}</span></li>
+              <li key={u.tg_id}><span className="nm">{ago(u.last_seen) === 'hozir' ? '🟢' : '⚪️'} {u.name || '—'} {u.tg_username && <a className="muted" href={`https://t.me/${u.tg_username}`}>@{u.tg_username}</a>}</span><span className="muted">{ago(u.last_seen)} · {u.games} o'yin · {u.correct}/{u.answered}</span></li>
+            ))}
+          </ol>
+          <h3>Oxirgi o'yinlar</h3>
+          <ol className="list small">
+            {(s.recent_games || []).map((g, i) => (
+              <li key={i}><span className="nm">{g.name || '—'} <span className="muted">{g.mode === 'blitz' ? '⚡ Blits' : g.mode === 'team' ? '👥 Jamoa' : '🎡 Ruletka'}</span></span><span className="muted">{g.me}:{g.bot} · {ago(g.created_at)}</span></li>
             ))}
           </ol>
         </>
