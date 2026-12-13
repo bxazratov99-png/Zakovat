@@ -9,6 +9,7 @@ import { KINO5 } from './kino5.js'
 import { KINO6 } from './kino6.js'
 import { KINO7 } from './kino7.js'
 import { POSTERS } from './posters.js'
+import { STICKMEN } from './stickman.js'
 
 let seed = 7
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -31,6 +32,9 @@ for (const [q, a, level, cat, alts, comment] of ALL) {
   } else {
     out.push({ type: 'text', q, a, alts: alts || [], level, cat, comment })
   }
+}
+for (const [id, a, alts, hint, comment, level] of STICKMEN) {
+  out.push({ type: 'text', q: `✏️ Chizilgan sahna qaysi filmdan? Ishora: ${hint}`, a, alts, level, cat: 'Film', comment, img: `/stickman/${id}.jpg` })
 }
 for (const [id, a, alts, hint, comment, level, kind] of POSTERS) {
   out.push({ type: 'text', q: `🎬 Bu kadr qaysi ${kind === 'serial' ? 'serialdan' : 'filmdan'}? Ishora: ${hint}`, a, alts, level, cat: kind === 'serial' ? 'Film' : 'Film', comment, img: `/posters/${id}c.jpg`, img_full: `/posters/${id}f.jpg` })

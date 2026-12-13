@@ -20,4 +20,9 @@ export const POSTERS = [
   ['022', 'Dyunkerk', ['Dunkirk', 'Дюнкерк', 'Dyunkirk'], 'Ikkinchi jahon urushi, qirg\'oq.', '"Dyunkerk" (2017) — qirg\'oqda yonayotgan Spitfayr va uchuvchi Farrier (Tom Xardi).', 2, 'film'],
   ['024', 'Yangi kinoteatr Paradiso', ['Cinema Paradiso', 'Paradiso', 'Novyy kinoteatr Paradizo', 'Kinoteatr Paradiso'], 'italyan filmi, 1988-yil.', '"Yangi kinoteatr Paradiso" (1988) — kichkina Toto.', 3, 'film'],
   ['025', 'La-La Lend', ['La La Land', 'Lalalend', 'Ла-Ла Ленд'], 'muzikl, 2016-yil.', '"La-La Lend" (2016) — Rayan Gosling va Emma Stoun.', 2, 'film'],
+  ['001', 'Kriminal hikoya', ['Pulp Fiction', 'Kriminalnoe chtivo', 'Криминальное чтиво', 'Kriminal tuban roman'], '1994-yil, Kann "Oltin palma"si.', '"Kriminal hikoya" (Pulp Fiction, 1994) — Kventin Tarantino. Mia Uolles obrazi (asl filmda Uma Turman).', 2, 'film'],
+  ['007', 'Mahbuslar oroli', ['Shutter Island', 'Ostrov proklyatyx', 'Остров проклятых', "La'natlanganlar oroli"], '1954-yil voqealari, ikki federal marshal.', '"Mahbuslar oroli" (Shutter Island, 2010) — Martin Skorseze. Teddi Deniels (Leonardo Di Kaprio) va Chak Aul (Mark Ruffalo).', 3, 'film'],
+  ['009', 'Djo Blek bilan tanishing', ['Meet Joe Black', 'Znakomtes, Dzho Blek', 'Знакомьтесь, Джо Блэк', 'Djo Blek', 'Joe Black'], '1998-yil, qahvaxonadagi tasodifiy tanishuv.', '"Djo Blek bilan tanishing" (1998) — Syuzan Parrish (Kler Forlani); Bred Pitt Ajal obrazida.', 3, 'film'],
+  ['021', 'Odisseya', ['The Odyssey', 'Odisseya Nolana', 'Одиссея', 'Odyssey'], '2026-yil, qadimgi yunon dostoni.', '"Odisseya" (2026) — Kristofer Nolan. Gomer dostoni asosida, Odissey rolida Mett Deymon. Qirg\'oqdagi ot — Troya oti.', 3, 'film'],
+  ['023', 'Yetti', ['Se7en', 'Seven', 'Sem', 'Семь', '7'], '1995-yil, yetti gunoh.', '"Yetti" (Se7en, 1995) — Devid Fincher. Detektiv Somerset (Morgan Friman) va Mills (Bred Pitt).', 2, 'film'],
 ]
