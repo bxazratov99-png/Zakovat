@@ -1,4 +1,4 @@
-import { rpc, verifyInitData, checkText, publicQ, ADMIN_IDS } from './_lib.js'
+import { rpc, verifyInitData, checkText, publicQ, ADMIN_IDS, tg } from './_lib.js'
 import { roomAction } from './_room.js'
 
 const LEVELS = { '1': [2], '2': [2, 3], '3': [3], mix: [2, 3] }
@@ -81,6 +81,32 @@ export default async function handler(req, res) {
       case 'admin':
         if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         return res.json({ stats: await rpc('zk_admin') })
+
+      case 'segments':
+        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
+        return res.json({ counts: await rpc('zk_segment_counts') })
+
+      case 'broadcast': {
+        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
+        const seg = String(body.segment || '')
+        const text = String(body.text || '').trim().slice(0, 3500)
+        if (!text) return res.status(400).json({ error: 'Xabar matni bo\'sh' })
+        if (!/^(all|old|today|new|inactive3|inactive7|noplay|players|top|user:\d+)$/.test(seg)) return res.status(400).json({ error: 'Noto\'g\'ri guruh' })
+        const ids = seg === 'me' ? [uid] : await rpc('zk_segment', { p_seg: seg })
+        const app = process.env.APP_URL || `https://${req.headers.host}`
+        const markup = body.button ? { inline_keyboard: [[{ text: '🎬 O\'ynash', web_app: { url: app } }]] } : undefined
+        let sent = 0, failed = 0
+        for (let i = 0; i < ids.length; i += 20) {
+          const part = ids.slice(i, i + 20)
+          const rs = await Promise.all(part.map(id => (body.photo
+            ? tg('sendPhoto', { chat_id: id, photo: `${app}/afisha.jpg`, caption: text.slice(0, 1024), reply_markup: markup })
+            : tg('sendMessage', { chat_id: id, text, reply_markup: markup })).catch(() => ({ ok: false }))))
+          rs.forEach(r => (r && r.ok ? sent++ : failed++))
+          if (i + 20 < ids.length) await new Promise(r => setTimeout(r, 1100))
+        }
+        await rpc('zk_broadcast_log', { p_seg: seg, p_text: text, p_sent: sent, p_failed: failed }).catch(() => {})
+        return res.json({ sent, failed, total: ids.length })
+      }
 
       case 'add_question': {
         if (!isAdmin) return res.status(403).json({ error: 'forbidden' })

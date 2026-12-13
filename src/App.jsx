@@ -463,11 +463,77 @@ function ago(t) {
   return `${Math.floor(m / 1440)} kun oldin`
 }
 
+const SEGS = [
+  ['old', '🕰 Eski foydalanuvchilar (kecha va undan oldin kirganlar)'],
+  ['all', '👥 Hammaga'],
+  ['today', '🟢 Oxirgi 24 soatda kirganlar'],
+  ['new', '🆕 Bugun yangi qo\'shilganlar'],
+  ['inactive3', '💤 3 kundan beri kirmaganlar'],
+  ['inactive7', '😴 7 kundan beri kirmaganlar'],
+  ['noplay', '🙈 Kirgan, lekin hali o\'ynamaganlar'],
+  ['players', '🎮 Kamida 1 marta o\'ynaganlar'],
+  ['top', '🏆 Top-20 o\'yinchi'],
+]
+const TEMPLATES = [
+  ['Kinoga o\'tdik', "🎬 Yangilik! Zakovat endi to'liq KINO ZAKOVAT bo'ldi.\n\nEndi barcha savollar faqat kino haqida: filmlar, rejissyorlar, aktyorlar, qahramonlar va kadrlar. Umumiy bilim savollari endi bo'lmaydi.\n\nKinoni yaxshi ko'rsangiz — Begzodni yenga olasizmi? 😎"],
+  ['Qaytib keling', "🍿 Sizni sog'indik! Kino Zakovat'da yangi savollar, posterlardan kadrlar va stickman topishmoqlar qo'shildi.\n\nBir aylantirib ko'ring — Begzod hozircha yutyapti 😏"],
+  ['Hali o\'ynamaganlarga', "🎡 Siz Kino Zakovat'ga kirgansiz, lekin hali bir marta ham o'ynamadingiz!\n\nRuletkani aylantiring, kino haqidagi savolga javob bering va Begzodni yenging. Bir o'yin 5 daqiqa ham olmaydi 😉"],
+]
+
+function Broadcast({ target, clearTarget }) {
+  const [c, setC] = useState(null)
+  const [seg, setSeg] = useState('old')
+  const [text, setText] = useState('')
+  const [button, setButton] = useState(true)
+  const [photo, setPhoto] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [out, setOut] = useState('')
+  const load = () => api('segments').then(r => setC(r.counts)).catch(() => {})
+  useEffect(() => { load() }, [])
+  const segment = target ? `user:${target.id}` : seg
+  const count = target ? 1 : c?.[seg]
+  const send = async () => {
+    const go = () => new Promise(res => {
+      const m = `Xabar ${count} kishiga yuboriladi. Davom etamizmi?`
+      if (tg?.showConfirm) tg.showConfirm(m, res); else res(window.confirm(m))
+    })
+    if (!text.trim() || !(await go())) return
+    setBusy(true); setOut('')
+    try {
+      const r = await api('broadcast', { segment, text, button, photo })
+      setOut(`✅ Yuborildi: ${r.sent} ta${r.failed ? ` · yetib bormadi: ${r.failed} ta (botni bloklagan yoki /start bosmagan)` : ''}`)
+      haptic('success'); load()
+    } catch (e) { setOut('⚠️ ' + e.message) }
+    setBusy(false)
+  }
+  return (
+    <div className="mode-card" id="bc">
+      <h3>📣 Xabar yuborish</h3>
+      {target
+        ? <p className="notice">Faqat: <b>{target.name}</b> <button className="link" onClick={clearTarget}>✕ bekor</button></p>
+        : <select className="field" value={seg} onChange={e => setSeg(e.target.value)}>
+            {SEGS.map(([k, t]) => <option key={k} value={k}>{t}{c ? ` — ${c[k]} ta` : ''}</option>)}
+          </select>}
+      <div className="chips">{TEMPLATES.map(([t, v]) => <button key={t} type="button" className="vchip" onClick={() => setText(v)}>{t}</button>)}</div>
+      <textarea className="field" rows="6" placeholder="Xabar matni…" value={text} onChange={e => setText(e.target.value)} />
+      <label className="chk"><input type="checkbox" checked={photo} onChange={e => setPhoto(e.target.checked)} /> Afisha rasmi bilan</label>
+      <label className="chk"><input type="checkbox" checked={button} onChange={e => setButton(e.target.checked)} /> «🎬 O'ynash» tugmasi</label>
+      <button className="btn primary big" disabled={busy || !text.trim() || !count} onClick={send}>{busy ? 'Yuborilmoqda…' : `Yuborish (${count ?? '…'} kishi)`}</button>
+      {out && <p className="muted">{out}</p>}
+      {c?.history?.length > 0 && <>
+        <p className="muted"><b>Oxirgi yuborilganlar:</b></p>
+        <ol className="list small">{c.history.map(h => <li key={h.id}><span className="nm">{h.text.slice(0, 40)}…</span><span className="muted">{h.segment} · {h.sent}/{h.sent + h.failed} · {ago(h.created_at)}</span></li>)}</ol>
+      </>}
+    </div>
+  )
+}
+
 function Admin({ onHome }) {
   const [s, setS] = useState(null)
   const [err, setErr] = useState('')
   const [form, setForm] = useState({ type: 'text', q: '', a: '', alts: '', wrong: '', level: '2', cat: '' })
   const [msg, setMsg] = useState('')
+  const [target, setTarget] = useState(null)
   const load = () => api('admin').then(r => setS(r.stats)).catch(e => setErr(e.message))
   useEffect(() => { load() }, [])
   const add = async (e) => {
@@ -503,7 +569,7 @@ function Admin({ onHome }) {
           <h3>Foydalanuvchilar (oxirgi faollik bo'yicha)</h3>
           <ol className="list small">
             {s.recent.map(u => (
-              <li key={u.tg_id}><span className="nm">{ago(u.last_seen) === 'hozir' ? '🟢' : '⚪️'} {u.name || '—'} {u.tg_username && <a className="muted" href={`https://t.me/${u.tg_username}`}>@{u.tg_username}</a>}</span><span className="muted">{ago(u.last_seen)} · {u.games} o'yin · {u.correct}/{u.answered}</span></li>
+              <li key={u.tg_id}><span className="nm">{ago(u.last_seen) === 'hozir' ? '🟢' : '⚪️'} {u.name || '—'} {u.tg_username && <a className="muted" href={`https://t.me/${u.tg_username}`}>@{u.tg_username}</a>}</span><span className="muted">{ago(u.last_seen)} · {u.games} o'yin · {u.correct}/{u.answered} <button className="link" onClick={() => { setTarget({ id: u.tg_id, name: u.name }); document.getElementById('bc')?.scrollIntoView({ behavior: 'smooth' }) }}>✉️</button></span></li>
             ))}
           </ol>
           <h3>Oxirgi o'yinlar</h3>
@@ -514,6 +580,7 @@ function Admin({ onHome }) {
           </ol>
         </>
       )}
+      <Broadcast target={target} clearTarget={() => setTarget(null)} />
       <Submissions />
       <h3>Savol qo'shish</h3>
       <form className="admin-form" onSubmit={add}>
