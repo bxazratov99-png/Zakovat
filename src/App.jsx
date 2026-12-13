@@ -3,7 +3,7 @@ import { SECTORS, WIN_SCORE, ANSWER_TIME, HINT_AT, tokenize, nextFree, haptic, t
 import { api } from './api.js'
 
 const STEP = 360 / SECTORS
-const BLITZ_N = 10, BLITZ_TIME = 12
+const BLITZ_N = 10, BLITZ_TIME = 25
 const LEVELS = [['1', 'Oson'], ['2', "O'rta"], ['3', 'Qiyin'], ['mix', 'Aralash']]
 
 export default function App() {
@@ -109,7 +109,7 @@ function Home({ user, admin, level, setLevel, go, openRoom }) {
   return (
     <div className="home">
       <div className="logo">ZAKOVAT</div>
-      <p className="tag">Intellektual o'yin</p>
+      <p className="tag">🎬 Kino bo'yicha intellektual o'yin</p>
       <p className="hello">Salom, {user?.name}!</p>
       <div className="stats">
         <div><b>{user?.games || 0}</b><span>o'yin</span></div>
@@ -658,7 +658,7 @@ function Submit({ onHome }) {
   return (
     <div className="page">
       <div className="page-head"><button className="link" onClick={onHome}>← Orqaga</button><h2>✍️ Savol yuborish</h2></div>
-      <div className="izoh"><b>Yaxshi savol qanday bo'ladi?</b><p>Javobni yodlab emas, o'ylab topish mumkin bo'lsin. Kalit so'zni ALFA, IKS kabi so'z bilan almashtirishingiz mumkin. Javob qisqa — bitta-ikkita so'z. Izohda nega aynan shu javob ekanini tushuntiring.</p></div>
+      <div className="izoh"><b>Yaxshi savol qanday bo'ladi?</b><p>Savol kino haqida bo'lsin: javob — film nomi, rejissyor, aktyor, personaj, filmdagi joy yoki buyum, yoki kino atamasi. Javobni yodlab emas, o'ylab topish mumkin bo'lsin; kalit so'zni ALFA, IKS kabi so'z bilan almashtirishingiz mumkin. Izohda nega aynan shu javob ekanini tushuntiring.</p></div>
       <form className="admin-form" onSubmit={send}>
         <textarea className="field" rows="6" placeholder="Savol matni" {...b('q')} />
         <input className="field" placeholder="To'g'ri javob" {...b('a')} />

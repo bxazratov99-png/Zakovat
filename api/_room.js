@@ -2,7 +2,7 @@ import { rpc, checkText, publicQ } from './_lib.js'
 
 export const SECTORS = 15, WIN = 8
 const SPIN_MS = 5000, ANSWER_MS = 60_000, HINT_MS = 30_000, GRACE_MS = 15_000
-const LEVELS = { '1': [1, 2], '2': [2], '3': [3], mix: [1, 2, 3] }
+const LEVELS = { '1': [2], '2': [2, 3], '3': [3], mix: [2, 3] }
 
 const newCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('')
 const initial = () => ({ phase: 'lobby', round: 0, played: Array(SECTORS).fill(null), me: 0, bot: 0, sector: -1, q: null, qid: null, spinAt: null, deadline: null, result: null, hint: null })

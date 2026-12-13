@@ -18,7 +18,7 @@ export default async function handler(req, res) {
     }
     await tg('sendMessage', {
       chat_id: msg.chat.id,
-      text: `🎡 Salom${name ? ', ' + name : ''}! Zakovat o'yiniga xush kelibsiz.\n\nRuletkani aylantiring, savollarga javob bering va Botni yenging. Tezkor «Blits» rejimi ham bor.\n\nBoshlash uchun pastdagi tugmani bosing 👇`,
+      text: `🎡 Salom${name ? ', ' + name : ''}! Kino Zakovat'ga xush kelibsiz 🎬\n\nFilmlar, rejissyorlar, aktyorlar va kino qahramonlari haqida Zakovat uslubidagi savollar: ruletkani aylantiring, o'ylang va Botni yenging. Do'stlar bilan jamoa bo'lib ham o'ynash mumkin.\n\nBoshlash uchun pastdagi tugmani bosing 👇`,
       reply_markup: { inline_keyboard: [[{ text: "🎡 O'ynash", web_app: { url: app } }]] },
     })
   }
