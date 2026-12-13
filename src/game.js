@@ -1,7 +1,7 @@
 export const SECTORS = 15
 export const WIN_SCORE = 8 // 15 tadan ko'pchilik
-export const ANSWER_TIME = 60
-export const HINT_AT = 30 // shuncha soniya qolganda bitta harf ochiladi
+export const ANSWER_TIME = 30
+export const HINT_AT = 15 // shuncha soniya qolganda bitta harf ochiladi
 
 const DIGRAPHS = ["O'", "G'", 'SH', 'CH']
 const APOS = /[‘’ʻʼ`]/g
@@ -74,3 +74,34 @@ export function haptic(kind) {
     else tg.HapticFeedback.impactOccurred(kind || 'light')
   } catch {}
 }
+
+// Ruletka aylanganda "tiring-tiring" ovozi (sekinlashib boradi)
+let _ac
+export function spinSound(ms = 4200) {
+  try {
+    _ac = _ac || new (window.AudioContext || window.webkitAudioContext)()
+    const ac = _ac; if (ac.state === 'suspended') ac.resume()
+    let t = 0, gap = 0.045
+    const t0 = ac.currentTime + 0.02, end = ms / 1000
+    while (t < end) {
+      const o = ac.createOscillator(), g = ac.createGain()
+      o.type = 'triangle'
+      o.frequency.setValueAtTime(1800, t0 + t)
+      o.frequency.exponentialRampToValueAtTime(1100, t0 + t + 0.06)
+      g.gain.setValueAtTime(0.0001, t0 + t)
+      g.gain.exponentialRampToValueAtTime(0.25, t0 + t + 0.004)
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + t + 0.09)
+      o.connect(g).connect(ac.destination); o.start(t0 + t); o.stop(t0 + t + 0.1)
+      t += gap; gap *= 1.07
+    }
+    // to'xtaganda "diiing"
+    const o = ac.createOscillator(), g = ac.createGain()
+    o.type = 'sine'; o.frequency.setValueAtTime(1320, t0 + end)
+    g.gain.setValueAtTime(0.0001, t0 + end); g.gain.exponentialRampToValueAtTime(0.3, t0 + end + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + end + 0.8)
+    o.connect(g).connect(ac.destination); o.start(t0 + end); o.stop(t0 + end + 0.85)
+  } catch {}
+}
+
+export const RIVAL = 'Begzod'
+const TAUNTS = ['Topolmadingmi? Bu ball meniki 😏', 'Begzod yutyapti! 😎', 'Eh, shuniyam topolmaysanmi? 😄', 'Yana bir ball menga, rahmat! 🙌', 'Kino ko\'rish kerak, kino! 🍿', 'Hisobga qara, Begzod oldinda 😉']
+export const taunt = (seed = 0) => TAUNTS[Math.abs(Number(seed) || 0) % TAUNTS.length]

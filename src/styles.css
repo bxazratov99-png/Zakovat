@@ -167,3 +167,4 @@ textarea.field { resize: vertical; font-size: 15px; }
 .photo { border-radius: 14px; overflow: hidden; background: #000; display: flex; justify-content: center; border: 1px solid var(--line); }
 .photo img { width: 100%; max-height: 300px; object-fit: contain; display: block; }
 .photo.full img { max-height: 520px; }
+.taunt { background: rgba(255,170,0,.12); border-left: 3px solid #f0a500; padding: 8px 10px; border-radius: 8px; margin: 6px 0; }

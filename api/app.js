@@ -2,7 +2,7 @@ import { rpc, verifyInitData, checkText, publicQ, ADMIN_IDS } from './_lib.js'
 import { roomAction } from './_room.js'
 
 const LEVELS = { '1': [2], '2': [2, 3], '3': [3], mix: [2, 3] }
-const TEXT_LIMIT_MS = 95_000 // 60 s + zaxira
+const TEXT_LIMIT_MS = 45_000 // 30 s + zaxira
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })

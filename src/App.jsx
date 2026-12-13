@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { SECTORS, WIN_SCORE, ANSWER_TIME, HINT_AT, tokenize, nextFree, haptic, tg } from './game.js'
+import { SECTORS, WIN_SCORE, ANSWER_TIME, HINT_AT, tokenize, nextFree, haptic, tg, spinSound, taunt } from './game.js'
 import { api } from './api.js'
 
 const STEP = 360 / SECTORS
@@ -118,7 +118,7 @@ function Home({ user, admin, level, setLevel, go, openRoom }) {
       </div>
 
       <div className="mode-card">
-        <div className="mode-head"><span className="mode-ico">🎡</span><div><b>Ruletka</b><small>15 sektor · {WIN_SCORE} ballgacha · Siz vs Bot</small></div></div>
+        <div className="mode-head"><span className="mode-ico">🎡</span><div><b>Ruletka</b><small>15 sektor · {WIN_SCORE} ballgacha · Siz vs Begzod</small></div></div>
         <div className="seg">
           {LEVELS.map(([k, t]) => <button key={k} className={level === k ? 'on' : ''} onClick={() => { haptic('light'); setLevel(k) }}>{t}</button>)}
         </div>
@@ -129,7 +129,7 @@ function Home({ user, admin, level, setLevel, go, openRoom }) {
         <span className="mode-ico">⚡</span><div><b>Blits</b><small>{BLITZ_N} ta tezkor savol · {BLITZ_TIME} soniyadan</small></div><span className="arrow">›</span>
       </button>
       <div className="mode-card">
-        <div className="mode-head"><span className="mode-ico">👥</span><div><b>Jamoa bilan</b><small>Do'stlar bilan Botga qarshi · sardor javob beradi</small></div></div>
+        <div className="mode-head"><span className="mode-ico">👥</span><div><b>Jamoa bilan</b><small>Do'stlar bilan Begzodga qarshi · sardor javob beradi</small></div></div>
         <button className="btn primary" disabled={busy} onClick={create}>Xona ochish</button>
         <form className="answer-row" onSubmit={join}>
           <input className="field" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="Xona kodi" maxLength={8} autoCapitalize="characters" />
@@ -147,7 +147,7 @@ function Home({ user, admin, level, setLevel, go, openRoom }) {
 }
 
 /* ---------------- Ruletka ---------------- */
-function Scoreboard({ me, bot, label = 'Bot', meLabel = 'Siz' }) {
+function Scoreboard({ me, bot, label = 'Begzod', meLabel = 'Siz' }) {
   return (
     <div className="score">
       <div className="side me"><span>{meLabel}</span><b>{me}</b></div>
@@ -237,7 +237,7 @@ function Wheel({ played, onLanded, err }) {
     const curMod = ((rotation % 360) + 360) % 360
     let delta = target * STEP - curMod
     if (delta < 0) delta += 360
-    setLanded(-1); setSpinning(true)
+    setLanded(-1); setSpinning(true); spinSound(4200)
     setRotation(rotation + (4 + Math.floor(Math.random() * 3)) * 360 + delta)
     timer.current = setTimeout(() => {
       setSpinning(false); setLanded(target); haptic('success')
@@ -328,7 +328,8 @@ function TextQuestion({ n, q, onDone }) {
         </form>
       ) : (
         <div className="verdict">
-          <h3>{res.correct ? "✅ To'g'ri! +1 sizga" : left <= 0 && !val ? '⏱ Vaqt tugadi. +1 Botga' : "❌ Noto'g'ri. +1 Botga"}</h3>
+          <h3>{res.correct ? "✅ To'g'ri! +1 sizga" : left <= 0 && !val ? '⏱ Vaqt tugadi. +1 Begzodga' : "❌ Noto'g'ri. +1 Begzodga"}</h3>
+          {!res.correct && <p className="taunt">😎 <b>Begzod:</b> {taunt(q?.id)}</p>}
           <p>Javob: <b>{res.a}</b></p>
           {res.img_full && <div className="photo full"><img src={res.img_full} alt="" /></div>}
           {res.comment && <div className="izoh"><b>💡 Izoh</b><p>{res.comment}</p></div>}
@@ -409,15 +410,15 @@ function End({ res, onHome, onAgain }) {
   const win = res?.win
   useEffect(() => { haptic(win ? 'success' : 'warning') }, [])
   const share = () => {
-    const text = res.blitz ? `Zakovat Blits: ${BLITZ_N} tadan ${res.me} ta to'g'ri! ⚡ Sen ham sinab ko'r!` : `Zakovat: Bot bilan ${res.me}:${res.bot} hisobida ${win ? 'yutdim 🏆' : 'yutqazdim'}. Sen ham sinab ko'r!`
+    const text = res.blitz ? `Zakovat Blits: ${BLITZ_N} tadan ${res.me} ta to'g'ri! ⚡ Sen ham sinab ko'r!` : `Kino Zakovat: Begzod bilan ${res.me}:${res.bot} hisobida ${win ? 'yutdim 🏆' : 'yutqazdim'}. Sen ham sinab ko'r!`
     const url = 'https://t.me/zakovat_ruletka_bot'
     try { tg?.openTelegramLink?.(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`) } catch {}
   }
   if (!res) return null
   return (
     <div className="end">
-      <div className="trophy">{win ? '🏆' : res.blitz ? '⚡' : '🤖'}</div>
-      <h2>{res.blitz ? (win ? 'Zo\'r natija!' : 'Yaxshi urinish!') : win ? 'Tabriklaymiz, siz yutdingiz!' : 'Bu safar Bot yutdi'}</h2>
+      <div className="trophy">{win ? '🏆' : res.blitz ? '⚡' : '😎'}</div>
+      <h2>{res.blitz ? (win ? 'Zo\'r natija!' : 'Yaxshi urinish!') : win ? 'Tabriklaymiz, siz yutdingiz!' : 'Bu safar Begzod yutdi 😎'}</h2>
       <p className="final">{res.blitz ? `${res.me} / ${BLITZ_N}` : `${res.me} : ${res.bot}`}</p>
       <button className="btn primary big" onClick={onAgain}>Yana o'ynash</button>
       <button className="btn ghost big" onClick={onHome}>🏠 Bosh sahifa</button>
@@ -540,7 +541,7 @@ function Team({ code, me, onHome }) {
     setAnswer(''); setVersion('')
     const target = st.sector * STEP
     setRotation(r => { const cur = ((r % 360) + 360) % 360; let d = target - cur; if (d < 0) d += 360; return r + 5 * 360 + d })
-    if (now - st.spinAt < 4500) { setSpinning(true); haptic('heavy'); setTimeout(() => { setSpinning(false); haptic('success') }, 4300) }
+    if (now - st.spinAt < 4500) { setSpinning(true); haptic('heavy'); spinSound(Math.max(600, 4200 - (now - st.spinAt))); setTimeout(() => { setSpinning(false); haptic('success') }, 4300) }
   }, [st?.round, st?.phase])
 
   const act = async (action, data = {}) => {
@@ -551,7 +552,7 @@ function Team({ code, me, onHome }) {
 
   const invite = () => {
     const link = `https://t.me/zakovat_ruletka_bot?start=room_${code}`
-    const text = `🎡 Zakovat! Jamoamga qo'shil — Botga qarshi o'ynaymiz. Xona kodi: ${code}`
+    const text = `🎡 Zakovat! Jamoamga qo'shil — Begzodga qarshi o'ynaymiz. Xona kodi: ${code}`
     try { tg?.openTelegramLink?.(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`) } catch {}
     try { navigator.clipboard?.writeText(link) } catch {}
   }
@@ -572,7 +573,7 @@ function Team({ code, me, onHome }) {
 
       {st.phase === 'lobby' && (
         <div className="page">
-          <div className="izoh"><b>Jamoa qanday o'ynaydi?</b><p>Hammangiz bitta jamoa bo'lib Botga qarshi o'ynaysiz. Har kim o'z versiyasini yozadi, yakuniy javobni sardor yuboradi. Maslahatlashish uchun Telegram guruhida ovozli chat oching 🎙. {WIN_SCORE} ball to'plagan tomon yutadi.</p></div>
+          <div className="izoh"><b>Jamoa qanday o'ynaydi?</b><p>Hammangiz bitta jamoa bo'lib Begzodga qarshi o'ynaysiz. Har kim o'z versiyasini yozadi, yakuniy javobni sardor yuboradi. Maslahatlashish uchun Telegram guruhida ovozli chat oching 🎙. {WIN_SCORE} ball to'plagan tomon yutadi.</p></div>
           <button className="btn ghost big" onClick={invite}>📨 Do'stlarni taklif qilish</button>
           <ol className="list small">{room.members.map(m => <li key={m.id}><span className="nm">{m.online ? '🟢' : '⚪️'} {m.name}</span>{String(m.id) === String(room.host) && <span className="muted">sardor</span>}</li>)}</ol>
           {isHost ? <button className="btn primary big" disabled={busy} onClick={() => act('room_spin')}>🎡 O'yinni boshlash</button>
@@ -596,7 +597,7 @@ function Team({ code, me, onHome }) {
             <span className="q-num">{st.sector + 1}-sektor · {st.q.cat}</span>
             <span className={`timer ${left <= 10 ? 'danger' : ''}`}>{left}</span>
           </div>
-          <div className="bar"><div style={{ width: `${Math.min(100, (left / 60) * 100)}%` }} /></div>
+          <div className="bar"><div style={{ width: `${Math.min(100, (left / 30) * 100)}%` }} /></div>
           <Picture img={st.q.img} />
           <p className="q-text">{st.q.q}</p>
           <p className="meta">{st.q.pattern?.reduce((a, b) => a + b, 0)} ta belgi ({st.q.pattern?.join(' + ')}){st.hint ? ` · birinchi harf: ${st.hint}` : ''}</p>
@@ -622,7 +623,8 @@ function Team({ code, me, onHome }) {
 
       {st.phase === 'result' && st.result && (
         <div className="verdict">
-          <h3>{st.result.correct ? "✅ To'g'ri! +1 jamoaga" : st.result.timeout ? '⏱ Vaqt tugadi. +1 Botga' : "❌ Noto'g'ri. +1 Botga"}</h3>
+          <h3>{st.result.correct ? "✅ To'g'ri! +1 jamoaga" : st.result.timeout ? '⏱ Vaqt tugadi. +1 Begzodga' : "❌ Noto'g'ri. +1 Begzodga"}</h3>
+          {!st.result.correct && <p className="taunt">😎 <b>Begzod:</b> {taunt(st.round)}</p>}
           {st.q && <p className="q-text small">{st.q.q}</p>}
           {!st.result.correct && st.result.given && <p className="muted">Jamoa javobi: {st.result.given}</p>}
           <p>To'g'ri javob: <b>{st.result.a}</b></p>
@@ -634,8 +636,8 @@ function Team({ code, me, onHome }) {
 
       {st.phase === 'end' && (
         <div className="end">
-          <div className="trophy">{st.me > st.bot ? '🏆' : '🤖'}</div>
-          <h2>{st.me > st.bot ? 'Jamoa yutdi!' : 'Bu safar Bot yutdi'}</h2>
+          <div className="trophy">{st.me > st.bot ? '🏆' : '😎'}</div>
+          <h2>{st.me > st.bot ? 'Jamoa yutdi!' : 'Bu safar Begzod yutdi 😎'}</h2>
           <p className="final">{st.me} : {st.bot}</p>
           {isHost && <button className="btn primary big" onClick={() => act('room_restart')}>Yana o'ynash</button>}
           <button className="btn ghost big" onClick={onHome}>🏠 Bosh sahifa</button>
