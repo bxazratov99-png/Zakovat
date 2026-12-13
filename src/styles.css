@@ -181,3 +181,7 @@ select.field { width: 100%; }
 .bubble small { display: block; opacity: .55; font-size: 11px; margin-top: 3px; }
 .bubble.in { align-self: flex-start; background: rgba(255,255,255,.08); }
 .bubble.out { align-self: flex-end; background: rgba(242,196,84,.2); }
+.admin-site { max-width: 960px; margin: 0 auto; padding: 16px; }
+.admin-site.login { max-width: 420px; display: flex; flex-direction: column; gap: 16px; padding-top: 40px; }
+.login-afisha { width: 100%; border-radius: 14px; }
+.admin-site .thread { max-height: 60vh; }

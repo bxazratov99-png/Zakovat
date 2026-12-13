@@ -578,7 +578,7 @@ function Broadcast({ target, clearTarget }) {
   )
 }
 
-function Admin({ onHome }) {
+export function Admin({ onHome, site }) {
   const [s, setS] = useState(null)
   const [err, setErr] = useState('')
   const [form, setForm] = useState({ type: 'text', q: '', a: '', alts: '', wrong: '', level: '2', cat: '' })
@@ -596,7 +596,7 @@ function Admin({ onHome }) {
   const f = k => ({ value: form[k], onChange: e => setForm({ ...form, [k]: e.target.value }) })
   return (
     <div className="page">
-      <div className="page-head"><button className="link" onClick={onHome}>← Orqaga</button><h2>⚙️ Admin</h2></div>
+      <div className="page-head"><button className="link" onClick={onHome}>{site ? '⎋ Chiqish' : '← Orqaga'}</button><h2>⚙️ Kino Zakovat — Admin</h2></div>
       {err && <p className="err">{err}</p>}
       <Chat />
       {s && (

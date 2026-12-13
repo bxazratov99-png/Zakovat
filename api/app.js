@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { rpc, verifyInitData, checkText, publicQ, ADMIN_IDS, tg } from './_lib.js'
 import { roomAction } from './_room.js'
 
@@ -12,6 +13,15 @@ export default async function handler(req, res) {
 
     // Foydalanuvchini aniqlash
     let uid, first = null, username = null, admin = false
+    // Brauzerdagi admin sayt: parol bilan kirish
+    if (body.adminPass !== undefined) {
+      const pass = process.env.ADMIN_PASS || ''
+      const ok = pass.length >= 8 && typeof body.adminPass === 'string' && body.adminPass.length === pass.length &&
+        crypto.timingSafeEqual(Buffer.from(body.adminPass), Buffer.from(pass))
+      if (!ok) { await new Promise(r => setTimeout(r, 800)); return res.status(401).json({ error: 'Parol noto\'g\'ri' }) }
+      if (!ADMIN_ACTIONS.includes(action)) return res.status(400).json({ error: 'Bu amal admin saytda yo\'q' })
+      return adminAction(action, body, req, res)
+    }
     const tgUser = verifyInitData(body.initData)
     if (tgUser) {
       uid = tgUser.id; first = tgUser.first_name || null; username = tgUser.username || null
@@ -26,6 +36,11 @@ export default async function handler(req, res) {
     const isAdmin = !!user?.is_admin
 
     if (String(action).startsWith('room_')) return roomAction(action, body, uid, user, res)
+
+    if (ADMIN_ACTIONS.includes(action)) {
+      if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
+      return adminAction(action, body, req, res)
+    }
 
     switch (action) {
       case 'me':
@@ -78,20 +93,40 @@ export default async function handler(req, res) {
       case 'leaders':
         return res.json({ top: await rpc('zk_leaderboard') })
 
+      case 'submit': {
+        const q = String(body.q || '').trim(), a = String(body.a || '').trim()
+        if (q.length < 30) return res.status(400).json({ error: 'Savol juda qisqa (kamida 30 belgi)' })
+        if (!a) return res.status(400).json({ error: 'Javobni yozing' })
+        const alts = String(body.alts || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 10)
+        const ok = await rpc('zk_submit', { p_id: uid, p_name: user?.name || first, p_q: q, p_a: a, p_alts: alts, p_comment: String(body.comment || '') })
+        if (!ok) return res.status(429).json({ error: 'Bugun juda ko\'p savol yubordingiz' })
+        return res.json({ ok: true })
+      }
+
+      default:
+        return res.status(400).json({ error: 'unknown action' })
+    }
+  } catch (e) {
+    console.error(e)
+    return res.status(500).json({ error: 'server' })
+  }
+}
+
+const ADMIN_ACTIONS = ['admin', 'chats', 'chat', 'chat_send', 'segments', 'broadcast', 'add_question', 'submissions', 'decide']
+
+async function adminAction(action, body, req, res) {
+  try {
+    switch (action) {
       case 'admin':
-        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         return res.json({ stats: await rpc('zk_admin') })
 
       case 'chats':
-        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         return res.json({ chats: await rpc('zk_chats') })
 
       case 'chat':
-        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         return res.json({ messages: await rpc('zk_chat', { p_tg: Number(body.tg_id) }) })
 
       case 'chat_send': {
-        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         const text = String(body.text || '').trim().slice(0, 4000)
         if (!text) return res.status(400).json({ error: 'Bo\'sh xabar' })
         const r = await tg('sendMessage', { chat_id: Number(body.tg_id), text })
@@ -101,16 +136,14 @@ export default async function handler(req, res) {
       }
 
       case 'segments':
-        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         return res.json({ counts: await rpc('zk_segment_counts') })
 
       case 'broadcast': {
-        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         const seg = String(body.segment || '')
         const text = String(body.text || '').trim().slice(0, 3500)
         if (!text) return res.status(400).json({ error: 'Xabar matni bo\'sh' })
         if (!/^(all|old|today|new|inactive3|inactive7|noplay|players|top|user:\d+)$/.test(seg)) return res.status(400).json({ error: 'Noto\'g\'ri guruh' })
-        const ids = seg === 'me' ? [uid] : await rpc('zk_segment', { p_seg: seg })
+        const ids = await rpc('zk_segment', { p_seg: seg })
         const app = process.env.APP_URL || `https://${req.headers.host}`
         const markup = body.button ? { inline_keyboard: [[{ text: '🎬 O\'ynash', web_app: { url: app } }]] } : undefined
         let sent = 0, failed = 0
@@ -127,7 +160,6 @@ export default async function handler(req, res) {
       }
 
       case 'add_question': {
-        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         const it = body.item || {}
         const type = ['text', 'choice', 'yesno'].includes(it.type) ? it.type : 'text'
         if (!it.q || !it.a) return res.status(400).json({ error: 'Savol va javob kerak' })
@@ -142,22 +174,10 @@ export default async function handler(req, res) {
         return res.json({ added: n })
       }
 
-      case 'submit': {
-        const q = String(body.q || '').trim(), a = String(body.a || '').trim()
-        if (q.length < 30) return res.status(400).json({ error: 'Savol juda qisqa (kamida 30 belgi)' })
-        if (!a) return res.status(400).json({ error: 'Javobni yozing' })
-        const alts = String(body.alts || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 10)
-        const ok = await rpc('zk_submit', { p_id: uid, p_name: user?.name || first, p_q: q, p_a: a, p_alts: alts, p_comment: String(body.comment || '') })
-        if (!ok) return res.status(429).json({ error: 'Bugun juda ko\'p savol yubordingiz' })
-        return res.json({ ok: true })
-      }
-
       case 'submissions':
-        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         return res.json({ items: await rpc('zk_submissions_list') })
 
       case 'decide':
-        if (!isAdmin) return res.status(403).json({ error: 'forbidden' })
         return res.json({ ok: await rpc('zk_submission_decide', { p_sid: Number(body.id), p_approve: !!body.approve, p_level: Number(body.level) || 2, p_cat: String(body.cat || '') }) })
 
       default:
